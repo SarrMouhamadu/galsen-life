@@ -24,11 +24,20 @@ else
     exit 1
 fi
 
-echo "📱 Export iOS de Galsen-Life vers projet Xcode..."
+MODE="debug"
+if [ "${1:-}" = "--release" ]; then
+    MODE="release"
+fi
+
+echo "📱 Export iOS ($MODE) de Galsen-Life vers projet Xcode..."
 echo "📂 Dossier de sortie : $EXPORT_DIR"
 
 # Export projet Xcode iOS
-"$GODOT_BIN" --headless --path "$PROJECT_DIR" --export-debug "iOS" "$EXPORT_DIR/galsen-life.ipa"
+if [ "$MODE" = "release" ]; then
+    "$GODOT_BIN" --headless --path "$PROJECT_DIR" --export-release "iOS" "$EXPORT_DIR/galsen-life.ipa"
+else
+    "$GODOT_BIN" --headless --path "$PROJECT_DIR" --export-debug "iOS" "$EXPORT_DIR/galsen-life.ipa"
+fi
 
 # Nettoyage automatique du warning #pragma once dans dummy.h généré par Godot
 DUMMY_H="$EXPORT_DIR/galsen-life/dummy.h"
@@ -42,9 +51,22 @@ fi
 # Correction automatique de la signature et compatibilité iOS étendue dans project.pbxproj
 PBXPROJ="$EXPORT_DIR/galsen-life.xcodeproj/project.pbxproj"
 if [ -f "$PBXPROJ" ]; then
-    sed -i '' 's/CODE_SIGN_IDENTITY = "Apple Distribution";/CODE_SIGN_IDENTITY = "Apple Development";/g' "$PBXPROJ"
+    if [ "$MODE" = "debug" ]; then
+        sed -i '' 's/CODE_SIGN_IDENTITY = "Apple Distribution";/CODE_SIGN_IDENTITY = "Apple Development";/g' "$PBXPROJ"
+    fi
     sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' "$PBXPROJ"
     sed -i '' 's/TARGETED_DEVICE_FAMILY = "[0-9,]*";/TARGETED_DEVICE_FAMILY = "1,2";/g' "$PBXPROJ"
+fi
+
+# Suppression des clés Privacy vides dans Info.plist (évite le rejet automatique App Store ITMS-90683)
+INFO_PLIST="$EXPORT_DIR/galsen-life/galsen-life-Info.plist"
+if [ -f "$INFO_PLIST" ]; then
+    for key in NSCameraUsageDescription NSPhotoLibraryUsageDescription NSUserTrackingUsageDescription; do
+        val=$(/usr/libexec/PlistBuddy -c "Print :$key" "$INFO_PLIST" 2>/dev/null || echo "__MISSING__")
+        if [ -z "$val" ]; then
+            /usr/libexec/PlistBuddy -c "Delete :$key" "$INFO_PLIST" 2>/dev/null || true
+        fi
+    done
 fi
 
 # Activation de l'autorisation Game Center (com.apple.developer.game-center)
