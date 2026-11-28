@@ -17,7 +17,7 @@ general/ios/enabled=false
 
 config/name="Galsen-Life"
 config/description="Vis ta vie à Dakar : taximan, livreur, vendeur de café Touba..."
-config/version="1.24"
+config/version="2.0"
 run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.png"
@@ -53,15 +53,14 @@ enabled=PackedStringArray("res://addons/admob/plugin.cfg")
 
 [rendering]
 
-renderer/rendering_method.android="gl_compatibility"
 textures/vram_compression/import_s3tc_bptc=true
 textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
-lights_and_shadows/directional_shadow/soft_shadow_filter_quality.android=1
 anti_aliasing/quality/msaa_3d=1
 anti_aliasing/quality/screen_space_aa=1
+renderer/rendering_method.android="gl_compatibility"
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.android=1
 renderer/rendering_method.ios="mobile"
-rendering_device/driver.ios="metal"
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality.ios=2
 
 [shader_globals]

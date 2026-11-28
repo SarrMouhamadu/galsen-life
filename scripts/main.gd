@@ -628,8 +628,8 @@ func _build_environment() -> void:
 	sun.shadow_normal_bias = 0.8
 	sun.directional_shadow_fade_start = 0.85
 	add_child(sun)
-	# Sonde de réflexion dynamique (reflets réels des immeubles et lumières de Dakar sur les carrosseries)
-	if RenderingServer.get_current_rendering_method() != "gl_compatibility":
+	# Sonde de réflexion dynamique sur PC uniquement (sur mobile Metal, le ciel 2K HDRI assure des reflets à 60 FPS constants)
+	if not OS.has_feature("mobile") and RenderingServer.get_current_rendering_method() != "gl_compatibility":
 		_refl_probe = ReflectionProbe.new()
 		_refl_probe.size = Vector3(110.0, 42.0, 110.0)
 		_refl_probe.update_mode = ReflectionProbe.UPDATE_ONCE

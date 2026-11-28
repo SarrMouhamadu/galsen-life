@@ -12,7 +12,7 @@ extends Node
 signal changed
 
 const PATH := "user://graphics.cfg"
-const PROFILE_VERSION := 2 ## incrémenté pour réinitialiser les anciens blocages auto en minimal
+const PROFILE_VERSION := 3 ## incrémenté pour réinitialiser les anciens blocages auto en minimal
 const ORDER := ["minimal", "faible", "moyen", "eleve"]
 const NAMES := {"minimal": "Minimal", "faible": "Faible", "moyen": "Moyen", "eleve": "Élevé"}
 const PROFILES := {
@@ -169,7 +169,8 @@ static func _lowest(a: String, b: String) -> String:
 func lower(reason: String, forced := false) -> bool:
 	var i := ORDER.find(profile)
 	var advised := device_profile()
-	if i <= 0 or chosen and not forced:
+	var min_idx := 1 if (OS.has_feature("ios") and ram_bytes() >= 3800 * 1048576) else 0
+	if i <= min_idx or chosen and not forced:
 		return false
 	if chosen and i > ORDER.find(advised):
 		profile = advised

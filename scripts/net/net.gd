@@ -665,7 +665,7 @@ func rpc_voice(data: PackedByteArray, channel: String) -> void:
 
 
 @rpc("authority", "unreliable_ordered", "call_remote", 2)
-func rpc_voice_in(sender: int, data: PackedByteArray, channel: String) -> void:
+func rpc_voice_in(sender: int, data: PackedByteArray, channel: String = "local") -> void:
 	var who: String = roster.get(sender, {}).get("pseudo", "")
 	if who != "" and is_blocked(who):
 		return
