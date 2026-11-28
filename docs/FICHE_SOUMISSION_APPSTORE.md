@@ -1,19 +1,20 @@
-# 🇸🇳 Fiche de Soumission Officielle — Apple App Store Connect
+# 🇸🇳 Fiche de Soumission Officielle — Apple App Store Connect (Version 2.0)
+
 **Projet** : Galsen-Life  
-**Bundle ID** : `com.mouhamadousarr.galsenlife`  
+**Bundle ID** : `com.mouhamadousarr.galsenlife` *(identique à v1 — conserve 100 % des 13 255+ téléchargements et comptes)*  
 **Équipe Développeur** : Mouhamadou SARR (`ZGS6PT6427`)  
-**Version** : `1.24` (Build `34`)  
-**Plateformes cibles** : iOS (iPhone & iPad, iOS 16.0+), macOS (Apple Silicon & Intel)
+**Version** : `2.0` (Build `35`)  
+**Plateforme** : **Full iOS** (iPhone & iPad, iOS 15.0+, moteur **Metal 4.0 natif**)
 
 ---
 
 ## 1. Informations Générales de l'Application (App Information)
 
-| Champ | Valeur recommandée | Limite Apple |
+| Champ | Valeur à conserver / saisir | Limite Apple |
 | :--- | :--- | :--- |
-| **Nom de l'app** | `Galsen-Life : Dakar RP 3D` | 30 caractères |
-| **Sous-titre** | `Simulateur de vie à Dakar` | 30 caractères |
-| **ID de paquet (Bundle ID)** | `com.mouhamadousarr.galsenlife` | Unique |
+| **Nom de l'app** | `Galsen-Life : Dakar RP 3D` | 25 / 30 car. |
+| **Sous-titre** | `Monde ouvert 3D à Dakar` | 23 / 30 car. |
+| **ID de paquet (Bundle ID)** | `com.mouhamadousarr.galsenlife` | Unique (ne pas changer) |
 | **SKU** | `galsenlife1` | Unique |
 | **Langue principale** | Français | — |
 | **Catégorie Principale** | Jeux > Jeux de rôle (RPG) | — |
@@ -21,166 +22,161 @@
 
 ---
 
-## 2. Métadonnées de Version (Version Information)
+## 2. Nouveautés de la Version 2.0 (*What's New in This Version* — max 4 000 car.)
 
-### A. Texte promotionnel (Promotional Text — max 170 caractères)
+> **À copier-coller directement dans le champ « Nouveautés de cette version » sur App Store Connect :**
+
 ```text
-Plongez dans le premier jeu de rôle en monde ouvert au Sénégal ! Conduisez des taxis, livrez en Jakarta, luttez dans l'arène et bâtissez votre vie à Dakar.
+GALSEN-LIFE 2.0 — LA PLUS GRANDE MISE À JOUR SUR iOS !
+
+🔥 NOUVEAU MOTEUR GRAPHIQUE METAL 4.0 NATIF
+• Rendu Metal natif optimisé pour iPhone et iPad : ombres douces, ciel photographique 2K, ombres de contact sous les véhicules et les personnages, faisceaux de phares la nuit et suspensions réalistes.
+• Fluidité fortement améliorée et résolution dynamique intelligente.
+
+🏙️ UN DAKAR PLUS VIVANT QUE JAMAIS
+• Activités de jeunesse partout dans les rues : football de rue (navétanes), basketball (streetball), skateboarding (ollies & kickflips) et lutte sénégalaise de quartier (mbappat).
+• Vendeurs ambulants et marchands animés, vols à la tire à intercepter (+1 000 FCFA) et poursuites policières dynamiques.
+• Discutez avec les passagers dans les transports et avec les passants dans la rue.
+
+🚌 TOUS LES TRANSPORTS DE DAKAR
+• Nouveaux transports emblématiques : TER Dakar, SunuBRT 100% électrique (CETUD), Bus Tata AFTU, motos livreurs Tiak-Tiak et charrettes à cheval entièrement repensées.
+• Apprenti animé et passagers à bord de chaque Car Rapide et Ndiaga Ndiaye.
+• Conduite des taxis revue pour des trajets fluides et appel taxi instantané depuis le smartphone.
+
+🎨 STUDIO 3D & CONFORT DE JEU
+• Nouveaux tissus bazin/wax, chapeaux, kufis et teintes de cheveux dans le Studio 3D.
+• Votre personnalisation est désormais conservée automatiquement en jeu (Solo et En ligne).
+• Interface Studio 3D repensée pour les écrans iPhone (encoche & barre Home).
+• Chat vocal de proximité iOS corrigé et marche naturelle améliorée.
+
+Vos comptes, vos FCFA et vos sauvegardes sont 100 % conservés !
 ```
 
-### B. Mots-clés (Keywords — max 100 caractères, séparés par des virgules sans espaces)
+---
+
+## 3. Métadonnées de la Fiche App Store
+
+### A. Texte promotionnel (*Promotional Text* — max 170 caractères)
 ```text
-dakar,senegal,gta,rp,roleplay,taxi,car rapide,open world,simulation,jeu senegalais,moto,lamb,wave
+Galsen-Life 2.0 arrive en Metal natif sur iOS ! TER, SunuBRT, Bus Tata, motos Tiak-Tiak, foot & lutte de rue : vivez le vrai Dakar en monde ouvert 3D !
 ```
-*(Longueur : 98 / 100 caractères)*
+*(151 / 170 caractères)*
 
-### C. Description Complète (Description — max 4 000 caractères)
+### B. Mots-clés (*Keywords* — max 100 caractères, sans espaces après les virgules)
 ```text
-Bienvenue dans GALSEN-LIFE, la première simulation de vie urbaine et jeu de rôle (RP) en monde ouvert au cœur de Dakar !
+dakar,senegal,rp,roleplay,open world,taxi,car rapide,brt,ter,tiak tiak,lutte,foot,simulation,galsen
+```
+*(99 / 100 caractères)*
 
-Explorez plus de 10 km² fidèlement modélisés d'après la vraie ville de Dakar en 3D : parcourez les ruelles animées de la Médina, les boulevards modernes du Plateau, Rebeuss, Fass, Gueule Tapée et admirez le coucher de soleil sur la Corniche ou la baie de l'Anse Bernard.
+### C. Description Complète (*Description* — max 4 000 caractères)
+```text
+Bienvenue dans GALSEN-LIFE 2.0, le premier jeu de rôle (RP) et monde ouvert 3D au cœur de Dakar, désormais propulsé par le rendu Metal natif sur iPhone et iPad !
 
-🇸🇳 UNE EXPÉRIENCE SÉNÉGALAISE UNIQUE ET AUTHENTIQUE
-• Conduisez les véhicules emblématiques de la capitale : le mythique Car Rapide jaune et bleu « Alhamdoulilah », les taxis jaune et noir, les clandos, les motos Jakarta et les bus Tata.
-• Retrouvez les véritables monuments : la Place de l'Indépendance, la Grande Mosquée, le Marché Sandaga, Tilène, la Gare de Dakar, l'Assemblée nationale et la Porte du Troisième Millénaire.
+Explorez Dakar en 3D : parcourez les ruelles animées de la Médina, les boulevards du Plateau, Sandaga, Tilène, Petersen, la Corniche Ouest, le Stade Iba Mar Diop, la Grande Mosquée, la Porte du Millénaire et le Monument de la Renaissance Africaine.
+
+🇸🇳 TOUT L'ESPRIT DE DAKAR DANS VOTRE POCHE
+• Transports authentiques : montez à bord du Car Rapide (avec son apprenti et ses passagers), du Ndiaga Ndiaye, du Bus Tata AFTU, du SunuBRT 100% électrique, du TER Dakar vers Diamniadio, des taxis jaunes, des motos Tiak-Tiak, des Jakarta ou des charrettes à cheval.
+• Une ville qui respire : croisez des jeunes qui jouent au football de rue, au basketball, au skateboard et à la lutte (mbappat), discutez avec les passagers et les habitants, achetez chez les vendeurs ambulants ou intervenez lors d'événements de rue.
 
 💼 FAITES CARRIÈRE ET GAGNEZ VOS FCFA
-À Dakar, chaque métier a son patron et ses réalités :
-• Taximan : Prenez des clients à Petersen et déposez-les à bon port selon le compteur kilométrique.
-• Livreur en Jakarta : Récupérez le thiéboudienne chaud « Chez Adja » et livrez-le avant qu'il ne refroidisse !
-• Vendeur de Café Touba : Tenez votre stand au marché Sandaga.
-• Kiosques Wave & Orange Money : Gérez les dépôts et retraits des habitants et touchez vos commissions.
-• Métiers d'action : Rejoignez la Police pour patrouiller, le SAMU pour secourir les citoyens, ou intégrez les factions de quartier.
+• Taximan, livreur, vendeur de Café Touba, kiosques Wave & Orange Money, Police, SAMU ou missions de quartier : choisissez votre voie et bâtissez votre fortune.
+• Achetez vos véhicules, personnalisez votre style dans le Studio 3D (grand boubou, bazin, wax, streetwear, kufis) et investissez dans l'immobilier (Keur).
 
-🤼 LA LUTTE TRADITIONNELLE SÉNÉGALAISE (LÀMB)
-Entraînez-vous, développez votre force, signez avec une écurie et entrez dans l'arène au rythme des tambours de sabar pour des combats de lutte intenses et spectaculaires.
+🤼 LUTTE SÉNÉGALAISE (LÀMB) & STADES
+• Entraînez-vous et entrez dans l'Arène nationale au rythme du sabar, ou disputez des matchs de foot au stade.
 
-📱 SMARTPHONE EN JEU CONNECTÉ
-Utilisez votre téléphone virtuel moderne :
-• Wave & Orange Money : Envoyez de l'argent et payez vos achats en FCFA.
-• GPS interactif : Localisez en un toucher plus de 200 points d'intérêt réels.
-• Keur (Immobilier) : Louez une chambre à la Médina, achetez un appartement au Plateau ou une villa de luxe avec piscine et garage au Cap Manuel.
-• Sape & Mode : Habillez votre personnage en grand boubou traditionnel, tissus wax, bazin ou tenues de ville modernes.
+📱 SMARTPHONE INTÉGRÉ & MULTIJOUEUR
+• Appelez un taxi instantanément, utilisez le GPS sur plus de 200 lieux réels, gérez votre argent et discutez avec la communauté.
+• Jouez librement en Solo hors-ligne ou en Multijoueur en ligne avec chat vocal de proximité.
 
-🌐 MULTIJOUEUR EN LIGNE OU SOLO HORS-LIGNE
-• Jouez en solo hors-ligne ou rejoignez des milliers de joueurs sur le serveur officiel.
-• Chat vocal de proximité (VoIP) réaliste et spatialisé pour discuter naturellement avec les personnes autour de vous.
-• Créez votre groupe (Mbokk), organisez des courses de voitures ou défiez vos amis.
-
-Prêt à vivre votre aventure dakaroise ? Téléchargez Galsen-Life et faites-vous un nom dans la capitale de la Teranga !
+Téléchargez Galsen-Life 2.0 et vivez votre propre aventure au pays de la Teranga !
 ```
 
 ---
 
-## 3. URLs Obligatoires pour l'App Store
+## 4. URLs Obligatoires
 
-| Champ | URL recommandée | Description |
-| :--- | :--- | :--- |
-| **URL de support (Support URL)** | `https://galsenlife.com/support` *(ou lien GitHub Issues / formulaire)* | Obligatoire pour les utilisateurs ayant besoin d'aide. |
-| **URL de marketing** | `https://galsenlife.com` | Site vitrine ou page de présentation du jeu. |
-| **Politique de confidentialité (Privacy Policy URL)** | `https://galsenlife.com/privacy` | **Indispensable.** Doit mentionner la conformité RGPD/Apple, le chat vocal et la suppression de compte. |
-
-> *(Un modèle prêt à l'emploi de Politique de Confidentialité est fourni en annexe de ce document).*
+| Champ | URL |
+| :--- | :--- |
+| **URL de support** | `https://galsenlife.com/support` *(ou GitHub Issues)* |
+| **URL de marketing** | `https://galsenlife.com` |
+| **Politique de confidentialité** | `https://galsenlife.com/privacy` *(modèle dans `docs/privacy.html`)* |
 
 ---
 
-## 4. Informations pour l'Équipe d'Évaluation Apple (App Review Information)
+## 5. Informations pour Apple App Review (Review Notes v2.0)
 
-Ces informations sont lues directement par l'ingénieur d'Apple qui teste votre jeu avant de valider la mise en ligne.
-
-### A. Identifiants de démonstration (Sign-in Information)
-* **Connexion requise** : Oui (pour tester les fonctionnalités en ligne).
-* **Nom d'utilisateur / Pseudo** : `AppleTester`
+### A. Identifiants de démonstration
+* **Connexion requise** : Oui (pour tester le mode en ligne ; le mode Solo fonctionne sans compte)
+* **Pseudo** : `AppleTester`
 * **Mot de passe** : `AppleReview2026!`
-*(Note : Ce compte sera créé automatiquement lors de la première connexion du testeur).*
 
-### B. Coordonnées du contact
-* **Prénom & Nom** : Mouhamadou SARR
-* **Téléphone** : Votre numéro de téléphone au format international (ex: `+221 77 ...` ou `+33 ...`)
-* **Email** : Votre adresse email Apple Developer
-
-### C. Notes d'évaluation pour le réviseur Apple (Review Notes)
+### B. Notes pour le réviseur Apple (*Review Notes*)
 ```text
-Bonjour à l'équipe de validation Apple,
+Bonjour à l'équipe Apple App Review,
 
-Merci d'examiner Galsen-Life. Voici les détails pour faciliter votre test :
+Merci d'examiner Galsen-Life 2.0 (mise à jour majeure iOS Metal).
 
-1. COMPTE DE TEST ET MODE HORS-LIGNE :
-Le jeu propose deux modes dès le menu principal :
-- « Jouer en solo » : fonctionne immédiatement hors-ligne sans aucun identifiant.
-- « Jouer en ligne » : vous pouvez utiliser les identifiants fournis (AppleTester / AppleReview2026!) ou cocher « Créer un compte » pour tester avec un autre pseudo.
+1. ACCÈS RAPIDE & COMPTE DE TEST :
+- « Jouer en solo » démarre immédiatement hors-ligne sans compte.
+- « Jouer en ligne » fonctionne avec le compte de test fourni (AppleTester / AppleReview2026!) ou en créant un nouveau pseudo.
 
-2. CONFORMITÉ DIRECTIVE 1.2 (SÉCURITÉ ET MODÉRATION MULTIJOUEUR) :
-Le jeu respecte intégralement la directive 1.2 :
-- Pour bloquer un utilisateur : ouvrez le téléphone en jeu (icône téléphone à droite ou touche C), allez dans l'application « Joueurs », puis cliquez sur le bouton « Bloquer » en face du joueur. Ses messages et sa voix sont immédiatement filtrés.
-- Pour signaler un utilisateur : dans le même menu « Joueurs », cliquez sur « Signaler » pour sélectionner un motif. Le signalement est enregistré sur le serveur de modération.
+2. MODÉRATION MULTIJOUEUR (Directive 1.2) :
+- Ouvrez le smartphone en jeu (icône téléphone) > « Joueurs » > « Bloquer » (filtre immédiatement texte et voix) ou « Signaler » (envoie un signalement de modération).
 
-3. CONFORMITÉ DIRECTIVE 5.1.1(v) (SUPPRESSION DE COMPTE EN APPLICATION) :
-Conformément aux exigences Apple, un utilisateur peut supprimer son compte à tout moment :
-- Ouvrez le téléphone en jeu > application « Profil » > faites défiler vers le bas > cliquez sur « Supprimer définitivement mon compte ». Une confirmation irréversible supprime le compte et ses données du serveur.
+3. SUPPRESSION DE COMPTE (Directive 5.1.1(v)) :
+- Ouvrez le smartphone en jeu > « Profil » > « Supprimer définitivement mon compte » (suppression complète et immédiate du compte et de ses données sur le serveur).
 
-4. AUTORISATIONS :
-- Microphone (NSMicrophoneUsageDescription) : utilisé exclusivement pour le chat vocal de proximité et la radio en jeu.
-- Photothèque (NSPhotoLibraryUsageDescription & NSPhotoLibraryAddUsageDescription) : utilisé pour sauvegarder des captures d'écran du jeu.
-- Caméra (NSCameraUsageDescription) : utilisé pour la personnalisation du profil.
+4. AUTORISATIONS iOS :
+- Seule l'autorisation Microphone (NSMicrophoneUsageDescription) est demandée, exclusivement pour le chat vocal de proximité et la radio en jeu. Aucune autorisation Caméra, Photothèque ou Suivi (ATT) n'est utilisée.
 
-5. RÉSEAU ET IPV6 :
-Le jeu est compatible avec les réseaux IPv6 purs et utilise la résolution DNS standard conformément aux directives Apple.
+5. CONFORMITÉ RÉSEAU & CHIFFREMENT :
+- ITSAppUsesNonExemptEncryption = false. Compatible réseaux IPv6 purs.
 ```
 
 ---
 
-## 5. Questionnaire de Classification d'Âge (Age Rating Questionnaire)
+## 6. Classification d'Âge & Confidentialité (App Privacy)
 
-Dans App Store Connect, répondez aux questions comme suit :
-
-* **Violence réaliste** : Aucune
-* **Violence graphique / dessin animé / fantastique** : Infrequente / Légère (bagarres à mains nues ou lutte sportive)
-* **Humour grossier / obscène** : Aucun
-* **Consommation d'alcool, de tabac ou de drogues** : Infrequente / Légère (café Touba, dibiterie)
-* **Contenu à caractère sexuel ou nudité** : Aucun
-* **Jeux d'argent / paris réels** : Aucun (toutes les transactions sont en monnaie virtuelle FCFA fictive)
-* **Accès web sans restriction** : Non
-* **Interactions avec d'autres utilisateurs / Multijoueur** : Oui (chat textuel et vocal)
-* **Classement résultant** : **12+** (Convient aux 12 ans et plus).
+* **Classement d'âge** : **12+** (bagarres légères / lutte sportive, interactions multijoueur, zéro argent réel).
+* **Données collectées (App Privacy)** :
+  * *Identifiant utilisateur* (pseudo fictif) — Fonctionnalité de l'app — **Tracking : NON**.
+  * *Contenu utilisateur* (chat / signalements) — Fonctionnalité & modération — **Tracking : NON**.
+  * *Diagnostics* (journaux de crash) — Stabilité — Non lié à l'identité — **Tracking : NON**.
 
 ---
 
-## 6. Déclaration de Confidentialité des Données (App Privacy Details)
+## 7. Captures d'Écran Recommandées pour la v2.0 (Orientation Paysage)
 
-Dans l'onglet **Confidentialité de l'app** d'App Store Connect :
-
-### Données collectées :
-1. **Coordonnées / Identifiants** :
-   * *Type* : Pseudo du joueur (User ID fictif).
-   * *Utilisation* : Fonctionnalité de l'app (authentification du personnage).
-   * *Liées à l'utilisateur* : Oui (liées au profil dans le jeu).
-   * *Suivi publicitaire (Tracking)* : **NON**.
-2. **Contenu généré par l'utilisateur (User Content)** :
-   * *Type* : Messages de chat en jeu et signalements de modération.
-   * *Utilisation* : Fonctionnalité de l'app & modération de sécurité.
-   * *Liées à l'utilisateur* : Oui.
-   * *Suivi publicitaire* : **NON**.
-3. **Données de diagnostic (Diagnostics)** :
-   * *Type* : Journaux de crash (Crash logs).
-   * *Utilisation* : Diagnostic technique et stabilité.
-   * *Liées à l'utilisateur* : Non.
-
----
-
-## 7. Spécifications des Captures d'Écran Requises (Screenshots)
-
-Apple exige des captures d'écran en orientation **Paysage (Landscape)** pour les jeux en plein écran :
-
-| Appareil | Dimensions exigées | Nombre suggéré |
+| Appareil | Dimensions | Obligatoire ? |
 | :--- | :--- | :--- |
-| **iPhone 6.7" / 6.9"** (iPhone 16 Pro Max, 15 Pro Max) | **2796 × 1290 px** (ou 2868 × 1320 px) | 4 à 6 visuels |
-| **iPhone 6.5"** (iPhone 11 Pro Max, XS Max) | **2688 × 1242 px** | Optionnel (dérivé du 6.7") |
-| **iPad Pro 13" / 12.9"** (6e génération) | **2732 × 2048 px** | 3 à 5 visuels |
+| **iPhone 6.9" / 6.7"** | **2868 × 1320 px** ou **2796 × 1290 px** | **Oui (4 à 6 captures)** |
+| **iPad Pro 13"** | **2752 × 2064 px** ou **2732 × 2048 px** | **Oui (si support iPad actif)** |
 
-### Idées de captures recommandées pour maximiser les téléchargements :
-1. **Capture 1** : Car Rapide jaune & bleu sur l'Avenue Pompidou avec le titre : *« Conduisez les véhicules emblématiques de Dakar »*.
-2. **Capture 2** : Taxi jaune et noir devant la Grande Mosquée : *« Explorez la capitale fidèlement modélisée en 3D »*.
-3. **Capture 3** : Combat de lutte traditionnelle dans l'arène : *« Devenez le Roi de l'Arène (Làmb) »*.
-4. **Capture 4** : Le téléphone virtuel avec l'application Wave : *« Gagnez des FCFA, livrez et achetez votre villa »*.
-5. **Capture 5** : Vue panoramique de nuit avec les éclairages et les boubous traditionnels : *« Multijoueur en ligne & immersion totale »*.
+### 6 captures v2.0 à plus fort taux de conversion :
+1. **Place de l'Indépendance en Metal 4.0** : Car Rapide avec apprenti + SunuBRT + Bus Tata + ciel 2K.
+2. **Dakar vivant** : jeunes jouant au foot / basket / skate / lutte de rue autour de la place.
+3. **Transports sénégalais** : moto **Tiak-Tiak**, charrette à cheval réaliste et TER Dakar.
+4. **Studio 3D v2** : personnalisation grand boubou bazin / wax / kufi.
+5. **Lutte sénégalaise (Làmb)** : combat dans l'arène ou au stade.
+6. **Ambiance nuit Metal 4.0** : phares volumétriques, lampadaires et discussions en ligne.
+
+---
+
+## 8. Checklist Finale d'Envoi sur App Store Connect
+
+1. Générer l'archive **Release** propre :
+   ```bash
+   bash tools/export_ios.sh --release
+   ```
+2. Ouvrir le projet Xcode généré :
+   ```bash
+   open export/ios/galsen-life.xcodeproj
+   ```
+3. Dans Xcode :
+   - Sélectionner **Any iOS Device (arm64)**.
+   - Vérifier **Version = `2.0`** et **Build = `35`** (`com.mouhamadousarr.galsenlife`).
+   - Menu **Product > Archive** → **Validate App** → **Distribute App > App Store Connect**.
+4. Dans **App Store Connect** :
+   - Créer la nouvelle version **`2.0`** sur la fiche existante (garde les **13 255+ téléchargements**).
+   - Sélectionner le build **`35`**, coller les textes de cette fiche, ajouter les captures v2.0 et cliquer sur **Ajouter pour vérification**.
