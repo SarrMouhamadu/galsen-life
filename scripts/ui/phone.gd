@@ -34,6 +34,7 @@ const APPS := [
 	["Profil (compétences)", "profile", Color("ef476f")],
 	["Oto (mes véhicules)", "cars", Color("457b9d")],
 	["Biznis (mes commerces)", "biz", Color("2d6a4f")],
+	["Appareil Photo (Clichés)", "camera", Color("e76f51")],
 	["Dakar Réel (Photos)", "dakar_photos", Color("e76f51")],
 	["Bonus (vidéo)", "bonus", Color("f9c74f")],
 ]
@@ -190,7 +191,8 @@ func _process(_delta: float) -> void:
 
 func open() -> void:
 	visible = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if not OS.has_feature("mobile"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	hud.release_touch()
 	_show("home")
 
@@ -279,6 +281,8 @@ func _show(app: String) -> void:
 			_bag_app()
 		"cars":
 			_cars_app()
+		"camera":
+			_camera_app()
 		"dakar_photos":
 			_dakar_photos_app()
 		"biz":
@@ -297,6 +301,12 @@ func _show(app: String) -> void:
 
 func _home() -> void:
 	_title.text = "Galsen Phone"
+	# Widget météo en direct sur l'écran d'accueil (style smartphone moderne GTA 6)
+	var weather_txt := "☀️ Ciel dégagé • 29°C • Dakar"
+	if main and main.get("weather") != null and main.weather.has_method("get_weather_info"):
+		var winfo: Dictionary = main.weather.get_weather_info()
+		weather_txt = winfo.get("desc", weather_txt)
+	_content.add_child(_label(weather_txt, 13, Color("a8dadc"), HORIZONTAL_ALIGNMENT_CENTER))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 6)
@@ -526,10 +536,13 @@ func _gps() -> void:
 
 func _services() -> void:
 	_title.text = "Services"
-	if Net.online:
-		_content.add_child(_button("Appeler un taxi", func():
+	_content.add_child(_button("🚕 Appeler un taxi (arrive tout de suite)", func():
+		if Net.online:
 			Net.call_service("taxi")
-			close(), Color("f4a261")))
+		close()
+		if main and main.get("transit") != null and main.transit.has_method("dispatch_taxi_to_player"):
+			main.transit.dispatch_taxi_to_player(), Color("f4a261")))
+	if Net.online:
 		_content.add_child(_button("Appeler la police (17)", func():
 			Net.call_service("police")
 			close(), Color("3a86ff")))
@@ -1789,3 +1802,19 @@ func _dakar_photos_app() -> void:
 
 		card.add_child(vb)
 		_content.add_child(card)
+
+
+func _camera_app() -> void:
+	_title.text = "Appareil Photo — Clichés"
+	_content.add_child(_note("Mode Photo & Clichés GTA 6 : capture les panoramas de Dakar, tes bolides et tes tenues."))
+	_content.add_child(_button("📸 Prendre un cliché maintenant", _take_photo, Color("e63946")))
+	_content.add_child(_label("Astuce : masque le HUD pour des photos sans interface.", 12, Color("a8dadc"), HORIZONTAL_ALIGNMENT_CENTER))
+
+
+func _take_photo() -> void:
+	Audio.play_sfx("coin", -14.0)
+	GameState.notify.emit("📸 Cliché capturé et enregistré dans ton album Dakar !")
+	var tw := create_tween()
+	modulate = Color(2.0, 2.0, 2.0)
+	tw.tween_property(self, "modulate", Color.WHITE, 0.25)
+

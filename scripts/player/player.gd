@@ -4,12 +4,13 @@ extends CharacterBody3D
 const Mk = preload("res://scripts/util/mk.gd")
 const RealCharacter = preload("res://scripts/util/real_character.gd")
 
-const WALK_SPEED := 2.0 ## marche normale d'un humain
-const RUN_SPEED := 6.5
-const JUMP_VELOCITY := 5.5
+const WALK_SPEED := 1.40 ## vraie marche calme d'un humain (distincte de la course)
+const JOG_SPEED := 3.6 ## footing intermédiaire
+const RUN_SPEED := 5.6 ## course / sprint (bouton COURIR ou Shift)
+const JUMP_VELOCITY := 5.4
 const GRAVITY := 18.0
-const MAX_STEP_HEIGHT := 0.25 ## hauteur max franchissable sans sauter (trottoirs 0.16m, bordures 0.14-0.20m)
-const PUBLIC_TRANSPORTS := ["bus", "coach", "car_rapide", "ndiaga", "brt", "taxi"]
+const MAX_STEP_HEIGHT := 0.38 ## hauteur max franchissable sans jamais sauter (trottoirs, bordures, marches)
+const PUBLIC_TRANSPORTS := ["bus", "coach", "car_rapide", "ndiaga", "brt", "tata", "taxi"]
 
 var camera_rig = null
 var job_manager = null
@@ -21,12 +22,10 @@ var providers: Array = [] ## autres lieux d'action : arène, entreprises, march�
 var frozen := false ## immobilisé (combat de lutte)
 var model: Node3D
 var emote := "" ## geste en cours (menu GESTES) : s'arrête dès qu'on bouge
-var _lean_roll := 0.0
-var _lean_pitch := 0.0
-var _squash_scale := Vector3.ONE
 var _prev_on_floor := true
 var _prev_fall_vy := 0.0
-var _step_dist := 0.0
+var _air_time := 0.0 ## temps passé hors-sol (évite l'animation de chute en descendant un trottoir)
+var _jumped := false ## vrai saut volontaire en cours
 var _step_smooth_y := 0.0 ## lissage visuel du passage de bordure / trottoir
 var is_sitting := false ## état assis (chaise ou geste au sol)
 var sitting_chair: Node3D = null ## chaise occupée
@@ -182,107 +181,95 @@ func _physics_process(delta: float) -> void:
 
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
-	elif Input.is_action_just_pressed("jump") and not GameState.typing and not no_jump:
-		velocity.y = JUMP_VELOCITY
-		_squash_scale = Vector3(0.92, 1.14, 0.92) # Impulsion athlétique
-		if is_sitting:
-			stand_up()
+		_air_time += delta
+	else:
+		_air_time = 0.0
+		_jumped = false
+		if Input.is_action_just_pressed("jump") and not GameState.typing and not no_jump:
+			velocity.y = JUMP_VELOCITY
+			_jumped = true
+			if is_sitting:
+				stand_up()
 
 	var inp: Vector2 = GameState.get_move_input()
 	var yaw: float = camera_rig.yaw if camera_rig else 0.0
 	var dir := Vector3(inp.x, 0.0, inp.y).rotated(Vector3.UP, yaw)
-	if is_sitting and dir.length() > 0.05:
+	var move_mag := clampf(dir.length(), 0.0, 1.0)
+	if dir.length() > 1.0:
+		dir = dir.normalized()
+	if is_sitting and move_mag > 0.05:
 		stand_up()
 	if is_sitting:
 		GameState.energy = minf(1.0, GameState.energy + delta * 0.12) # Récupération assis
 
-	var running := Input.is_action_pressed("sprint") or GameState.touch_move.length() > 0.92
+	# Le joystick seul fait MARCHER tranquillement ; le bouton COURIR (ou Shift) fait courir !
+	var running := Input.is_action_pressed("sprint")
 	# Épuisé (énergie à zéro) : on ne peut plus courir
-	var spd := RUN_SPEED if running and GameState.energy > 0.0 else WALK_SPEED
-	if spd == RUN_SPEED and dir.length() > 0.3 and is_on_floor():
+	var max_spd := RUN_SPEED if running and GameState.energy > 0.0 else WALK_SPEED
+	if max_spd == RUN_SPEED and move_mag > 0.3 and is_on_floor():
 		GameState.energy = maxf(0.0, GameState.energy - delta * 0.12 * (1.0 - 0.07 * GameState.skill_level("endurance")))
 		GameState.add_skill("endurance", delta / 30.0)
 
-	# Accélération et décélération physique avec inertie réaliste
-	var target_vx := dir.x * spd
-	var target_vz := dir.z * spd
-	var accel_rate: float
-	if is_on_floor():
-		if dir.length() > 0.08:
-			accel_rate = 14.0 if running else 11.0
+	# Accélération et décélération humaines réalistes (m/s², pas de démarrage robotique)
+	var target_vx := dir.x * max_spd
+	var target_vz := dir.z * max_spd
+	var accel_ms2: float
+	if is_on_floor() or _air_time < 0.15:
+		if move_mag > 0.05:
+			accel_ms2 = 12.0 if running else 9.0
 		else:
-			accel_rate = 16.0 # Décélération progressive
+			accel_ms2 = 13.0 # Arrêt naturel en quelques pas
 	else:
-		accel_rate = 3.5 # Inertie de l'air
+		accel_ms2 = 3.0 # Contrôle aérien limité et crédible
 
-	velocity.x = move_toward(velocity.x, target_vx, accel_rate * delta * maxf(spd, 3.2))
-	velocity.z = move_toward(velocity.z, target_vz, accel_rate * delta * maxf(spd, 3.2))
+	velocity.x = move_toward(velocity.x, target_vx, accel_ms2 * delta)
+	velocity.z = move_toward(velocity.z, target_vz, accel_ms2 * delta)
 
-	# Franchissement fluide et naturel des trottoirs et bordures (sans saut robotique)
-	_step_climb(delta)
+	# Franchissement fluide des trottoirs, bordures et marches (AUCUN saut nécessaire)
+	var climbed := _step_climb(delta)
 
 	move_and_slide()
 
-	# Raccrochage immédiat au sol lors de la descente de trottoir
-	if _prev_on_floor and not is_on_floor() and velocity.y <= 0.0:
+	# Raccrochage doux au sol lors de la descente de trottoir (évite de flotter ou jouer "fall")
+	if (_prev_on_floor or climbed) and not _jumped and not is_on_floor() and velocity.y <= 0.0:
 		apply_floor_snap()
 
-	# Réception au sol : amorti réaliste des genoux sur tout saut ou chute (squash naturel)
+	# Réception après une vraie chute haute uniquement (pas sur un trottoir)
 	var on_ground := is_on_floor()
-	if not _prev_on_floor and on_ground and _prev_fall_vy < -2.0:
-		var impact := clampf(-_prev_fall_vy / 18.0, 0.06, 0.24)
-		_squash_scale = Vector3(1.0 + impact * 0.45, 1.0 - impact, 1.0 + impact * 0.45)
-		Audio.play_sfx("thud", -12.0)
+	if not _prev_on_floor and on_ground and _prev_fall_vy < -6.5:
+		Audio.play_sfx("thud", -14.0)
 	_prev_on_floor = on_ground
 	_prev_fall_vy = velocity.y
-	_squash_scale = _squash_scale.lerp(Vector3.ONE, 1.0 - exp(-12.0 * delta))
-	model.scale = _squash_scale
 
-	# Amortissement visuel vertical soyeux lors du franchissement de marche ou trottoir
-	_step_smooth_y = lerpf(_step_smooth_y, 0.0, 1.0 - exp(-18.0 * delta))
+	# Pas d'écrasement cartoon ni de bascule rigide du corps entier : posture humaine droite et naturelle
+	model.scale = Vector3.ONE
+	model.rotation.x = 0.0
+	model.rotation.z = 0.0
+
+	# Amortissement visuel vertical fluide lors de la montée d'une marche ou d'un trottoir
+	_step_smooth_y = lerpf(_step_smooth_y, 0.0, 1.0 - exp(-16.0 * delta))
 	model.position.y = _step_smooth_y
 
-	var ground_speed := Vector2(velocity.x, velocity.z).length() if is_on_floor() else 0.0
-	if dir.length() > 0.05:
+	var ground_speed := Vector2(velocity.x, velocity.z).length()
+	if move_mag > 0.05:
 		var target_yaw := atan2(-dir.x, -dir.z)
-		model.rotation.y = lerp_angle(model.rotation.y, target_yaw, 1.0 - exp(-11.0 * delta))
-		# Roulis (roll) : le corps se penche vers l'intérieur du virage
-		var yaw_diff := wrapf(target_yaw - model.rotation.y, -PI, PI)
-		var target_roll := clampf(-yaw_diff * (ground_speed / RUN_SPEED) * 0.22, -0.18, 0.18)
-		_lean_roll = lerpf(_lean_roll, target_roll, 1.0 - exp(-10.0 * delta))
-		# Tangage (pitch) : le buste penche vers l'avant à l'effort de sprint
-		var target_pitch := clampf((ground_speed / RUN_SPEED) * 0.12, 0.0, 0.14)
-		_lean_pitch = lerpf(_lean_pitch, target_pitch, 1.0 - exp(-8.0 * delta))
-	else:
-		_lean_roll = lerpf(_lean_roll, 0.0, 1.0 - exp(-10.0 * delta))
-		_lean_pitch = lerpf(_lean_pitch, 0.0, 1.0 - exp(-10.0 * delta))
-	model.rotation.z = _lean_roll
-	model.rotation.x = _lean_pitch
+		model.rotation.y = lerp_angle(model.rotation.y, target_yaw, 1.0 - exp(-8.5 * delta))
 
-	# Bruitage discret des pas selon la cadence de marche
-	if ground_speed > 0.6 and is_on_floor():
-		_step_dist += ground_speed * delta
-		var step_interval: float = 1.5 if running else 1.15
-		if _step_dist >= step_interval:
-			_step_dist = 0.0
-			Audio.play_sfx("thud", -16.0)
 	_anim_lock -= delta
-	if emote != "" and (dir.length() > 0.05 or velocity.y > 0.5 or current_vehicle or riding):
+	if emote != "" and (move_mag > 0.05 or _jumped or current_vehicle or riding):
 		stop_emote()
 	if model.has_method("locomote"):
 		if _anim_lock <= 0.0:
-			if not is_on_floor():
-				# Animation aérienne réaliste : impulsion ascendante de saut ou descente de chute
-				if velocity.y > 0.4:
-					model.play_clip("jump", 0.15, 1.1)
-				else:
-					model.play_clip("fall", 0.2, 1.0)
+			if not on_ground and velocity.y > 0.4:
+				model.play_clip("jump", 0.12, 1.0)
+			elif not on_ground and (_air_time > 0.24 or velocity.y < -4.5):
+				model.play_clip("fall", 0.2, 1.0)
 			elif emote != "":
 				model.play_clip(emote, 0.25)
 			else:
 				model.locomote(ground_speed)
-	elif dir.length() > 0.05:
-		_walk_t += delta * spd * 2.2
+	elif move_mag > 0.05:
+		_walk_t += delta * max_spd * 2.2
 		Mk.animate_walk(model, _walk_t, 0.6)
 	else:
 		Mk.animate_walk(model, 0.0, 0.0)
@@ -296,46 +283,55 @@ func lock_anim(t: float) -> void:
 	_anim_lock = maxf(_anim_lock, t)
 
 
-## Franchissement fluide et naturel des trottoirs, bordures et marches sans saut
-func _step_climb(delta: float) -> void:
-	if not is_on_floor():
-		return
+## Franchissement automatique et fluide des trottoirs, bordures et marches (sans jamais devoir sauter)
+func _step_climb(delta: float) -> bool:
+	if _jumped or velocity.y > 0.5 or _air_time > 0.15:
+		return false
 	var horiz := Vector3(velocity.x, 0.0, velocity.z)
-	if horiz.length_squared() < 0.01:
-		return
-	var test_step := horiz * delta
+	var h_len := horiz.length()
+	if h_len < 0.08:
+		return false
+	var move_dir := horiz / h_len
+	# Sonde devant le joueur (au moins 0.16 m pour détecter la bordure avant de s'y bloquer)
+	var probe_dist := maxf(h_len * delta, 0.16)
 	var col := KinematicCollision3D.new()
-	if not test_move(global_transform, test_step, col):
-		return # Aucun obstacle devant, avance libre
+	if not test_move(global_transform, move_dir * probe_dist, col):
+		return false # Voie libre devant
 
-	# Si l'obstacle a déjà une pente douce marchable (< 45°), move_and_slide s'en charge
-	if col.get_normal().y >= 0.7:
-		return
+	# Si c'est déjà une pente douce marchable, move_and_slide monte tout seul
+	if col.get_normal().y >= 0.72:
+		return false
 
-	# L'obstacle est vertical (bordure de trottoir, marche, ralentisseur).
-	# 1. Vérifier que l'espace au-dessus est libre (hauteur max de marche)
-	var up := Vector3(0.0, MAX_STEP_HEIGHT, 0.0)
-	if test_move(global_transform, up):
-		return # Plafond bas ou obstacle trop haut
+	# 1. Vérifier qu'il y a de la place au-dessus jusqu'à MAX_STEP_HEIGHT
+	var up_clear := Vector3(0.0, MAX_STEP_HEIGHT + 0.02, 0.0)
+	if test_move(global_transform, up_clear):
+		return false
 
-	var up_xform: Transform3D = global_transform.translated(up)
-	# 2. Vérifier si on peut avancer au niveau supérieur au-dessus de la bordure
-	var forward := test_step.normalized() * maxf(test_step.length(), 0.08)
-	if test_move(up_xform, forward):
-		return # Obstacle haut (mur de maison, muret, véhicule, etc.)
+	var up_xform: Transform3D = global_transform.translated(up_clear)
+	# 2. Tester l'avancée au-dessus de la bordure (plusieurs profondeurs pour passer angles et rebords)
+	var chosen_fwd := Vector3.ZERO
+	for d: float in [maxf(h_len * delta, 0.12), 0.22, 0.34]:
+		var candidate: Vector3 = move_dir * d
+		if not test_move(up_xform, candidate):
+			chosen_fwd = candidate
+			break
+	if chosen_fwd == Vector3.ZERO:
+		return false # Vrai mur, véhicule ou obstacle trop haut
 
-	# 3. Sonde vers le bas pour trouver la surface exacte du trottoir ou de la marche
-	var fwd_xform: Transform3D = up_xform.translated(forward)
+	# 3. Sonde vers le bas pour poser les pieds exactement sur le dessus du trottoir
+	var fwd_xform: Transform3D = up_xform.translated(chosen_fwd)
 	var down_col := KinematicCollision3D.new()
-	var down := Vector3(0.0, -(MAX_STEP_HEIGHT + 0.08), 0.0)
+	var down := Vector3(0.0, -(MAX_STEP_HEIGHT + 0.06), 0.0)
 	if test_move(fwd_xform, down, down_col):
-		if down_col.get_normal().y >= 0.65:
-			var step_h: float = MAX_STEP_HEIGHT + down_col.get_travel().y
-			if step_h > 0.01 and step_h <= MAX_STEP_HEIGHT:
-				# Franchissement réussi : montée naturelle du corps avec compensation visuelle fluide
-				global_position.y += step_h + 0.005
-				global_position += forward
-				_step_smooth_y -= (step_h + 0.005)
+		if down_col.get_normal().y >= 0.62:
+			var step_h: float = (MAX_STEP_HEIGHT + 0.02) + down_col.get_travel().y
+			if step_h > 0.01 and step_h <= MAX_STEP_HEIGHT + 0.02:
+				global_position.y += step_h + 0.004
+				global_position += move_dir * minf(chosen_fwd.length(), maxf(h_len * delta * 1.5, 0.06))
+				_step_smooth_y = clampf(_step_smooth_y - (step_h + 0.004), -MAX_STEP_HEIGHT, 0.0)
+				velocity.y = 0.0
+				return true
+	return false
 
 
 func _interact() -> void:
@@ -541,7 +537,10 @@ func end_ride() -> void:
 	var exit_pos: Vector3 = base + side * (v.size.x * 0.5 + 0.9)
 	if _blocked(base + Vector3.UP, exit_pos + Vector3.UP):
 		exit_pos = base - side * (v.size.x * 0.5 + 0.9)
-	global_position = exit_pos + Vector3(0, 0.1, 0)
+	global_position = exit_pos + Vector3(0, 0.25, 0)
+	velocity = Vector3.ZERO
+	_air_time = 0.0
+	_jumped = false
 	model.rotation.y = v.rotation.y
 
 
@@ -571,7 +570,10 @@ func exit_vehicle() -> void:
 	current_vehicle = null
 	collision_layer = 4
 	collision_mask = 1 | 2 | 16 | 32
-	global_position = exit_pos + Vector3(0, 0.1, 0)
+	global_position = exit_pos + Vector3(0, 0.25, 0)
+	velocity = Vector3.ZERO
+	_air_time = 0.0
+	_jumped = false
 	model.rotation.y = v.rotation.y
 	visible = true
 	if camera_rig:

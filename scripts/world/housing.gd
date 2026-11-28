@@ -468,6 +468,7 @@ func _open_studio_in_house() -> void:
 			elif main.player and main.player.get("model") and main.player.model.has_method("set_outfit"):
 				main.player.model.set_outfit(GameState.tenue)
 			GameState.notify.emit("Tu as enfilé ta nouvelle tenue devant le miroir !")
+			GameState.apply_disguise()
 	)
 
 
@@ -479,6 +480,7 @@ func _apply_quick_outfit(code: String, msg: String) -> void:
 		main.player.model.set_outfit(GameState.tenue)
 	GameState.save_game()
 	GameState.notify.emit(msg)
+	GameState.apply_disguise()
 
 
 func _random_quick_outfit() -> void:

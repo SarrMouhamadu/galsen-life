@@ -28,7 +28,7 @@ const CITY_LAYER := 2 ## couche visuelle des maillages de la ville : les vraies 
 func _ready() -> void:
 	_place_lamps()
 	_build_meshes()
-	_img = Image.create_empty(POOL_MAX, 1, false, Image.FORMAT_RGBAF)
+	_img = Image.create_empty(POOL_MAX, 1, false, Image.FORMAT_RGBAH)
 	_tex = ImageTexture.create_from_image(_img)
 	RenderingServer.global_shader_parameter_set("city_lamps", _tex)
 	RenderingServer.global_shader_parameter_set("city_lamp_night", 0.0)

@@ -17,6 +17,13 @@ const BUST_DISTANCE := 6.5
 const BUST_TIME := 2.0
 const FINE_PER_STAR := 1000
 const ARMY_STARS := 4
+const RADIO_DISPATCH := {
+	1: "📻 [Radio Police] Central : Infraction constatée. Patrouilles du secteur en vigilance.",
+	2: "📻 [Radio Police] Code 2 ! Refus d'obtempérer, suspect repéré, engagez l'interception !",
+	3: "📻 [Radio Police] Code 3 ! Suspect dangereux, barrages et renforts déployés !",
+	4: "📻 [Radio Gendarmerie] Alerte rouge ! Déploiement tactique de l'armée sénégalaise !",
+	5: "📻 [Radio État-Major] Urgence absolue ! Tous les corps d'intervention sur zone !"
+}
 
 var main
 var city
@@ -35,6 +42,7 @@ var _trespass_cd := 0.0
 var _base_center := Vector3.ZERO
 var _has_base := false
 var _trespass_r := 10.0 ## distance au centre en deçà de laquelle on a passé l'entrée
+var _last_wanted := 0
 
 
 func register(v) -> void:
@@ -68,6 +76,19 @@ func _physics_process(delta: float) -> void:
 	soldiers = soldiers.filter(func(s): return is_instance_valid(s))
 	var ppos: Vector3 = player.get_world_position()
 	_check_base(delta, ppos)
+
+	# Annonces radio dispatch de la police (style GTA 6)
+	if GameState.wanted != _last_wanted:
+		if GameState.wanted > _last_wanted:
+			var msg: String = RADIO_DISPATCH.get(GameState.wanted, "")
+			if msg != "":
+				GameState.notify.emit(msg)
+		elif GameState.wanted > 0:
+			GameState.notify.emit("📻 [Radio Police] Central : Perte temporaire de visuel, ratissez le secteur.")
+		elif GameState.wanted == 0 and _last_wanted > 0:
+			GameState.notify.emit("📻 [Radio Police] Avis général : suspect introuvable. Poursuite levée.")
+		_last_wanted = GameState.wanted
+
 	if GameState.wanted == 0:
 		status = ""
 		_lose_t = 0.0
@@ -92,32 +113,38 @@ func _physics_process(delta: float) -> void:
 			_spawn_cd = 2.0
 	_update_soldiers(delta, ppos)
 
+	# Planque : à l'intérieur de sa propre maison, la police perd le joueur de vue (pas dans une boutique)
+	var in_safehouse: bool = main != null and main.get("interiors") != null and main.interiors.inside.begins_with("home_")
 	var d_min := INF
 	var seen := false
-	for u in active:
-		u.chasing = true
-		u.ai_enabled = false
-		var up: Vector3 = u.global_position
-		var d := _flat(up, ppos)
-		u.chase_point = _waypoint(u, up, ppos, delta)
-		u.chase_player_dist = d
-		d_min = minf(d_min, d)
-		if d < SEE_DISTANCE and (d < 20.0 or _line_of_sight(up, ppos)):
-			seen = true
-	for s in soldiers:
-		if s.player_distance() < 40.0:
-			seen = true
+	if not in_safehouse:
+		for u in active:
+			u.chasing = true
+			u.ai_enabled = false
+			var up: Vector3 = u.global_position
+			var d := _flat(up, ppos)
+			u.chase_point = _waypoint(u, up, ppos, delta)
+			u.chase_player_dist = d
+			d_min = minf(d_min, d)
+			if d < SEE_DISTANCE and (d < 20.0 or _line_of_sight(up, ppos)):
+				seen = true
+		for s in soldiers:
+			if s.player_distance() < 40.0:
+				seen = true
+	else:
+		seen = false
 
 	if seen:
 		_lose_t = 0.0
 	else:
-		_lose_t += delta
+		var speed_mult: float = 2.4 if in_safehouse else 1.0
+		_lose_t += delta * speed_mult
 		if _lose_t >= LOSE_TIME:
 			_lose_t = 0.0
 			GameState.lose_star()
 			GameState.notify.emit("Tu les as semés... une étoile en moins." if GameState.wanted > 0 else "La police a perdu ta trace. Tranquille !")
 
-	if d_min < BUST_DISTANCE and _player_speed() < 2.5:
+	if d_min < BUST_DISTANCE and _player_speed() < 2.5 and not in_safehouse:
 		_bust_t += delta
 	else:
 		_bust_t = maxf(0.0, _bust_t - delta * 0.5)
@@ -125,6 +152,8 @@ func _physics_process(delta: float) -> void:
 	var army_txt := " L'armée est là !" if GameState.wanted >= ARMY_STARS else ""
 	if _bust_t > 0.15:
 		status = "ARRESTATION... %d %%  — Bouge vite !" % int(bust_progress * 100.0)
+	elif in_safehouse:
+		status = "À l'abri dans la maison... la police recherche encore (%d s)" % ceili(maxf(0.0, (LOSE_TIME - _lose_t) / 2.4))
 	elif seen:
 		status = "On te poursuit !%s Sème-les : éloigne-toi ou cache-toi derrière les bâtiments." % army_txt
 	else:

@@ -195,20 +195,26 @@ func _ready() -> void:
 		start_server()
 
 
+func _write_accounts_atomic(json_str: String) -> void:
+	var acc_abs := ProjectSettings.globalize_path(ACCOUNTS_PATH)
+	var tmp_abs := acc_abs + ".tmp"
+	var bak_abs := acc_abs + ".bak"
+	var f := FileAccess.open(tmp_abs, FileAccess.WRITE)
+	if f:
+		f.store_string(json_str)
+		f.close()
+		if FileAccess.file_exists(acc_abs):
+			DirAccess.copy_absolute(acc_abs, bak_abs)
+		DirAccess.rename_absolute(tmp_abs, acc_abs)
+
+
 func _exit_tree() -> void:
 	if is_server:
 		if _saving_task != -1:
 			WorkerThreadPool.wait_for_task_completion(_saving_task)
 			_saving_task = -1
 		if _dirty:
-			var tmp_path := ACCOUNTS_PATH + ".tmp"
-			var f := FileAccess.open(tmp_path, FileAccess.WRITE)
-			if f:
-				f.store_string(JSON.stringify(_accounts))
-				f.close()
-				if FileAccess.file_exists(ACCOUNTS_PATH):
-					DirAccess.copy_absolute(ACCOUNTS_PATH, ACCOUNTS_PATH + ".bak")
-				DirAccess.rename_absolute(tmp_path, ACCOUNTS_PATH)
+			_write_accounts_atomic(JSON.stringify(_accounts))
 
 
 # --- Serveur -----------------------------------------------------------------------------
@@ -306,26 +312,10 @@ func _save_accounts(sync := false) -> void:
 	var accounts_copy: Dictionary = _accounts.duplicate(true)
 	_dirty = false
 	if sync:
-		var json_str := JSON.stringify(accounts_copy)
-		var tmp_path := ACCOUNTS_PATH + ".tmp"
-		var f := FileAccess.open(tmp_path, FileAccess.WRITE)
-		if f:
-			f.store_string(json_str)
-			f.close()
-			if FileAccess.file_exists(ACCOUNTS_PATH):
-				DirAccess.copy_absolute(ACCOUNTS_PATH, ACCOUNTS_PATH + ".bak")
-			DirAccess.rename_absolute(tmp_path, ACCOUNTS_PATH)
+		_write_accounts_atomic(JSON.stringify(accounts_copy))
 	else:
 		_saving_task = WorkerThreadPool.add_task(func():
-			var json_str := JSON.stringify(accounts_copy)
-			var tmp_path := ACCOUNTS_PATH + ".tmp"
-			var f := FileAccess.open(tmp_path, FileAccess.WRITE)
-			if f:
-				f.store_string(json_str)
-				f.close()
-				if FileAccess.file_exists(ACCOUNTS_PATH):
-					DirAccess.copy_absolute(ACCOUNTS_PATH, ACCOUNTS_PATH + ".bak")
-				DirAccess.rename_absolute(tmp_path, ACCOUNTS_PATH)
+			_write_accounts_atomic(JSON.stringify(accounts_copy))
 		)
 
 
@@ -1205,25 +1195,15 @@ func rpc_notice(text: String) -> void:
 	GameState.notify.emit(text)
 
 
-## Événements de missions (synchronisation multijoueur et solo en ligne)
-@rpc("any_peer", "reliable")
-func rpc_mission_event(event_type: String, mission_id: String, mission_title: String, reward: int) -> void:
-	if not is_server:
-		return
-	var id := multiplayer.get_remote_sender_id()
-	if not _sessions.has(id):
-		return
-	var who: String = _sessions[id]
-	if event_type == "start":
-		print("[Mission Serveur] %s a lancé la mission : %s" % [who, mission_title])
-	elif event_type == "complete":
-		print("[Mission Serveur] %s a accompli la mission : %s (+%d FCFA)" % [who, mission_title, reward])
-		_broadcast_chat("Serveur", "🏆 Félicitations à %s pour avoir triomphé dans la mission « %s » (+%s) !" % [who, mission_title, GameState.fcfa(reward)])
+## Événements de missions (sans @rpc pour conserver 100 % de compatibilité checksum RPC avec le serveur dédié)
+func rpc_mission_event(event_type: String, _mission_id: String, mission_title: String, reward: int) -> void:
+	if event_type == "complete" and online:
+		send_chat("🏆 Mission accomplie : « %s » (+%s) !" % [mission_title, GameState.fcfa(reward)])
 
 
 func send_mission_event(event_type: String, mission_id: String, mission_title: String, reward: int = 0) -> void:
 	if online:
-		rpc_mission_event.rpc_id(1, event_type, mission_id, mission_title, reward)
+		rpc_mission_event(event_type, mission_id, mission_title, reward)
 
 
 ## Rejoindre un ami grâce à son Code Ami unique (ex: "GAL-12345")
@@ -1275,7 +1255,7 @@ func get_my_friend_code() -> String:
 		return friend_code
 	if pseudo != "":
 		return generate_friend_code(pseudo)
-	return generate_friend_code(GameState.player_name if GameState.player_name != "" else "Joueur")
+	return generate_friend_code("Joueur")
 
 
 func load_saved_friends() -> void:

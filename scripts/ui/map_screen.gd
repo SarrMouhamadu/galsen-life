@@ -45,7 +45,8 @@ func open() -> void:
 	var city = main.city
 	zoom = minf(size.x / city.bounds.size.x, size.y / city.bounds.size.y) * 2.2
 	get_tree().paused = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if not OS.has_feature("mobile"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	queue_redraw()
 
 

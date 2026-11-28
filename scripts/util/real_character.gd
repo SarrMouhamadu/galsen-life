@@ -522,6 +522,11 @@ func _process(delta: float) -> void:
 func play_clip(clip: String, blend := 0.25, speed := 1.0) -> void:
 	if _anim == null:
 		return
+	if not _anim.has_animation(clip):
+		if _anim.has_animation("idle"):
+			clip = "idle"
+		else:
+			return
 	if _current != clip or not _anim.is_playing():
 		_anim.play(clip, blend)
 		_current = clip

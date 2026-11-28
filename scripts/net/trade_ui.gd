@@ -90,7 +90,8 @@ func _on_opened(_tid: int, other: String) -> void:
 	var cancel := _button("Annuler", func(): Net.trade.cancel())
 	cancel.custom_minimum_size = Vector2(140, 44)
 	row.add_child(cancel)
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if not OS.has_feature("mobile"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	main.hud._touch.release_all()
 	_refresh()
 

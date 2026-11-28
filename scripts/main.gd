@@ -48,16 +48,15 @@ const Stade = preload("res://scripts/world/stade.gd")
 const Ter = preload("res://scripts/transport/ter.gd")
 
 const TRAFFIC := [
-	"taxi", "jakarta", "clando", "suv", "car_rapide", "grosse_moto", "charette",
-	"taxi", "jakarta", "ndiaga", "clando", "police",
-	"jakarta", "taxi", "car_rapide", "grosse_moto", "suv", "charette",
-	"taxi", "jakarta", "ndiaga", "car_rapide", "police",
-	"grosse_moto", "taxi", "jakarta", "clando", "suv", "car_rapide",
-	"jakarta", "taxi", "grosse_moto", "ndiaga", "clando", "charette",
-	"car_rapide", "jakarta", "taxi", "police", "grosse_moto",
-	"suv", "clando", "jakarta", "taxi", "ndiaga", "car_rapide",
-	"coach", "jakarta", "grosse_moto", "taxi", "clando", "charette",
-	"car_rapide", "jakarta", "bus"
+	"taxi", "jakarta", "tata", "clando", "suv", "car_rapide", "grosse_moto", "brt",
+	"taxi", "jakarta", "ndiaga", "tata", "clando", "police", "grosse_moto",
+	"jakarta", "taxi", "car_rapide", "grosse_moto", "suv", "tata", "charette",
+	"taxi", "jakarta", "ndiaga", "car_rapide", "police", "brt", "clando",
+	"grosse_moto", "taxi", "jakarta", "clando", "suv", "car_rapide", "tata",
+	"jakarta", "taxi", "grosse_moto", "ndiaga", "clando", "tata", "charette",
+	"car_rapide", "jakarta", "taxi", "police", "grosse_moto", "brt", "suv",
+	"suv", "clando", "jakarta", "taxi", "ndiaga", "car_rapide", "tata",
+	"coach", "jakarta", "grosse_moto", "taxi", "clando", "bus", "tata"
 ]
 ## Les voitures et piétons trop loin sont replacés près du joueur (comme dans GTA).
 const PED_RECYCLE := 120.0
@@ -482,15 +481,28 @@ func _spawn_vehicles() -> void:
 		parked.append(v)
 		# Pas de calcul de physique pour une voiture garée (elle se réveille quand on y monte)
 		v.set_physics_process(false)
-	# En ligne, le trafic vient du serveur (le même pour tous les joueurs)
+	# En ligne, le trafic vient du serveur ; si aucun véhicule serveur n'arrive sous 3.5 s, on active le trafic local Dakar
 	if Net.online:
+		get_tree().create_timer(3.5).timeout.connect(func():
+			if is_instance_valid(self) and traffic.is_empty():
+				var nt := get_node_or_null("NetTraffic")
+				var has_server_cars: bool = nt != null and nt.get_child_count() > 0
+				if not has_server_cars:
+					_spawn_local_traffic()
+		)
+		return
+	_spawn_local_traffic()
+
+
+func _spawn_local_traffic() -> void:
+	if not traffic.is_empty():
 		return
 	var pp: Vector3 = player.global_position
 	for k in mini(TRAFFIC.size(), Graphics.get_value("cars")):
 		var v = Vehicle.new()
 		v.vehicle_type = TRAFFIC[k]
 		add_child(v)
-		v.respawn_in_traffic(city, pp, 30.0, 220.0)
+		v.respawn_in_traffic(city, pp, 22.0, 200.0)
 		traffic.append(v)
 		if v.vehicle_type == "police":
 			v.is_patrol = true

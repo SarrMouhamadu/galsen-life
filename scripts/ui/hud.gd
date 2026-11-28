@@ -705,7 +705,8 @@ func show_choices(title_text: String, options: Array, on_cancel: Callable) -> vo
 	cancel_btn.custom_minimum_size = Vector2(0, 44)
 	cancel_btn.add_theme_font_size_override("font_size", 18)
 	v.add_child(cancel_btn)
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if not OS.has_feature("mobile"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_touch.release_all()
 	if first_btn != null:
 		first_btn.grab_focus()
@@ -1085,7 +1086,8 @@ func open_chat() -> void:
 	_position_chat_panel()
 	_chat_input.grab_focus()
 	GameState.typing = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if not OS.has_feature("mobile"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_touch.release_all()
 
 
@@ -1198,15 +1200,19 @@ func _on_mic_press_down() -> void:
 func _on_mic_press_up() -> void:
 	var duration: float = (Time.get_ticks_msec() / 1000.0) - _mic_down_time
 	if duration < 0.35:
-		_mic_locked = not _mic_locked
 		if _mic_locked:
-			if main.voice and main.voice.talking == "":
-				main.voice.start_talking("local")
-				GameState.notify.emit("🎙️ Micro activé (en direct). Réappuie pour couper.")
-		else:
+			_mic_locked = false
 			if main.voice:
 				main.voice.stop_talking()
-				GameState.notify.emit("🎙️❌ Micro coupé.")
+			GameState.notify.emit("🎙️❌ Micro coupé.")
+		else:
+			if main.voice and main.voice.talking == "":
+				main.voice.start_talking("local")
+			if main.voice and main.voice.talking == "local":
+				_mic_locked = true
+				GameState.notify.emit("🎙️ Micro activé (en direct). Réappuie pour couper.")
+			else:
+				_mic_locked = false
 	else:
 		_mic_locked = false
 		if main.voice:
@@ -1223,15 +1229,19 @@ func _on_radio_press_down() -> void:
 func _on_radio_press_up() -> void:
 	var duration: float = (Time.get_ticks_msec() / 1000.0) - _radio_down_time
 	if duration < 0.35:
-		_radio_locked = not _radio_locked
 		if _radio_locked:
-			if main.voice and main.voice.talking == "":
-				main.voice.start_talking("group")
-				GameState.notify.emit("📻 Radio de groupe activée. Réappuie pour couper.")
-		else:
+			_radio_locked = false
 			if main.voice:
 				main.voice.stop_talking()
-				GameState.notify.emit("📻 Radio coupée.")
+			GameState.notify.emit("📻 Radio coupée.")
+		else:
+			if main.voice and main.voice.talking == "":
+				main.voice.start_talking("group")
+			if main.voice and main.voice.talking == "group":
+				_radio_locked = true
+				GameState.notify.emit("📻 Radio de groupe activée. Réappuie pour couper.")
+			else:
+				_radio_locked = false
 	else:
 		_radio_locked = false
 		if main.voice:
@@ -1287,7 +1297,8 @@ func toggle_pause() -> void:
 	_pause.visible = paused
 	_touch.release_all()
 	if paused:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if not OS.has_feature("mobile"):
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		_stats.text = "Courses de taxi : %d\nLivraisons : %d\nCafés vendus : %d\n\nSac : %s" % [
 			GameState.stats["courses_taxi"], GameState.stats["livraisons"], GameState.stats["cafes_vendus"], GameState.inventory_text()]
 		_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

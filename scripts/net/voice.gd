@@ -35,9 +35,8 @@ static func _build_tables() -> void:
 		_ulaw_decode[i] = _ulaw_to_float(i)
 
 
-## Micro : bus muet avec capture (on n'entend pas sa propre voix).
-## Le micro n'est allumé que pendant qu'on parle : allumé en continu, il faisait planter certains
-## téléphones Android au bout d'un moment (tampon d'entrée du pilote son corrompu).
+## Micro : bus avec AudioEffectCapture (slot 0) suivi d'un silencieux (-80 dB, slot 1).
+## Important : ne PAS utiliser set_bus_mute(true), qui bloque AudioEffectCapture sur iOS/macOS CoreAudio !
 func _setup_mic() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -48,10 +47,18 @@ func _setup_mic() -> void:
 		AudioServer.set_bus_name(idx, BUS)
 		_capture = AudioEffectCapture.new()
 		_capture.buffer_length = 0.5
-		AudioServer.add_bus_effect(idx, _capture)
-		AudioServer.set_bus_mute(idx, true)
+		AudioServer.add_bus_effect(idx, _capture, 0)
+		var silencer := AudioEffectAmplify.new()
+		silencer.volume_db = -80.0
+		AudioServer.add_bus_effect(idx, silencer, 1)
+		AudioServer.set_bus_mute(idx, false)
 	else:
 		_capture = AudioServer.get_bus_effect(idx, 0)
+		AudioServer.set_bus_mute(idx, false)
+		if AudioServer.get_bus_effect_count(idx) < 2:
+			var silencer := AudioEffectAmplify.new()
+			silencer.volume_db = -80.0
+			AudioServer.add_bus_effect(idx, silencer, 1)
 	_mic = AudioStreamPlayer.new()
 	_mic.stream = AudioStreamMicrophone.new()
 	_mic.bus = BUS
@@ -59,27 +66,30 @@ func _setup_mic() -> void:
 	_mic_ok = true
 
 
-## Micro : autorisation d'accès (Android et iOS)
+## Micro : autorisation d'accès (Android via request_permission ; iOS via AVAudioSession + Info.plist)
 static func _mic_allowed() -> bool:
 	if OS.has_feature("android"):
 		return OS.request_permission("android.permission.RECORD_AUDIO")
-	if OS.has_feature("ios"):
-		# Sur iOS, Godot déclenche la demande via Info.plist (NSMicrophoneUsageDescription).
-		if OS.has_method("request_permission"):
-			return OS.request_permission("RECORD_AUDIO")
-		return true
+	# Sur iOS, OS.request_permission() renvoie toujours false dans Godot 4 :
+	# iOS déclenche nativement la boîte de dialogue via NSMicrophoneUsageDescription au play().
 	return true
 
 
 ## Début / fin de prise de parole (touche ou bouton)
 func start_talking(channel: String) -> void:
-	if not Net.online or not enabled:
+	if not enabled:
+		GameState.notify.emit("Le chat vocal est désactivé dans les réglages.")
+		return
+	if not Net.online:
+		GameState.notify.emit("Le micro fonctionne uniquement en mode En Ligne.")
 		return
 	if channel == "group" and Net.social.my_group == "":
 		GameState.notify.emit("Tu n'as pas de groupe pour la radio (téléphone → Mbokk).")
 		return
 	if not _mic_ok:
-		GameState.notify.emit("Micro indisponible.")
+		_setup_mic()
+	if not _mic_ok:
+		GameState.notify.emit("Micro indisponible sur cet appareil.")
 		return
 	if not _mic_allowed():
 		GameState.notify.emit("Autorise l'accès au micro, puis appuie de nouveau pour parler.")
@@ -87,7 +97,7 @@ func start_talking(channel: String) -> void:
 	talking = channel
 	if _capture:
 		_capture.clear_buffer()
-	if not _mic.playing:
+	if _mic and not _mic.playing:
 		_mic.play()
 
 

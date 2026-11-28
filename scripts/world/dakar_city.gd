@@ -572,8 +572,9 @@ func _add_sidewalk_faces(pl: Dictionary, faces: PackedVector3Array) -> void:
 		var p2 := _v3(sb + outer, SIDEWALK_Y)
 		var p3 := _v3(sa + outer, SIDEWALK_Y)
 		_quad(faces, p0, p1, p2, p3)
-		# Pente côté chaussée et aux deux bouts
+		# Pentes douces sur les 4 bords du trottoir (chaussée, côté façades et aux deux bouts) : aucun accrochage
 		_quad(faces, _v3(sa + inner + rr, 0.0), _v3(sb + inner + rr, 0.0), p1, p0)
+		_quad(faces, p3, p2, _v3(sb + outer - rr, 0.0), _v3(sa + outer - rr, 0.0))
 		_quad(faces, _v3(sa + inner - e, 0.0), p0, p3, _v3(sa + outer - e, 0.0))
 		_quad(faces, p1, _v3(sb + inner + e, 0.0), _v3(sb + outer + e, 0.0), p2)
 	# Coins des carrefours : dessus et pente côté chaussée

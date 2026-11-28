@@ -46,7 +46,7 @@ func _ready() -> void:
 	rain = tg[1]
 	dust = tg[2]
 	wet = 1.0 if rain > 0.3 else 0.0
-	_base_fog = main.env.fog_density
+	_base_fog = main.env.fog_density if (main and main.get("env") != null) else 0.002
 	_collect_city_materials()
 	_build_rain()
 	_build_puddles()
@@ -58,6 +58,33 @@ func _ready() -> void:
 
 func label() -> String:
 	return LABELS[state]
+
+
+## Informations météorologiques complètes (widget smartphone style GTA 6)
+func get_weather_info() -> Dictionary:
+	var temp := 26
+	match state:
+		"clair": temp = 29
+		"nuageux": temp = 26
+		"harmattan": temp = 33
+		"pluie": temp = 24
+		"orage": temp = 23
+	var icon := "☀️"
+	match state:
+		"clair": icon = "☀️"
+		"nuageux": icon = "⛅"
+		"harmattan": icon = "🏜️"
+		"pluie": icon = "🌧️"
+		"orage": icon = "⛈️"
+	return {
+		"state": state,
+		"label": label(),
+		"temp": temp,
+		"icon": icon,
+		"city": "Dakar, Sénégal",
+		"desc": "%s %s • %d°C • Dakar" % [icon, label(), temp]
+	}
+
 
 
 ## Météo voulue pour la période en cours (identique pour tous les joueurs en ligne)
@@ -152,7 +179,7 @@ func _update_rain(_delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
-	var indoors: bool = main.interiors != null and main.interiors.inside != ""
+	var indoors: bool = main != null and main.get("interiors") != null and main.interiors.inside != ""
 	var on := rain > 0.08 and not indoors
 	if on != _rain_fx.emitting:
 		_rain_fx.emitting = on
@@ -185,6 +212,8 @@ func _update_storm(delta: float) -> void:
 # --- Sol mouillé et fenêtres -------------------------------------------------------------
 
 func _collect_city_materials() -> void:
+	if main == null or not main.get("city") or main.city == null:
+		return
 	var seen := {}
 	var city_root: Node = main.city.get_node_or_null("Dakar")
 	if city_root == null:
@@ -279,6 +308,8 @@ func _build_puddles() -> void:
 
 
 func _update_puddles() -> void:
+	if _puddles == null or _puddles.multimesh == null or _puddle_mat == null or main == null or main.get("player") == null:
+		return
 	var count: int = 0
 	if Graphics.get_value("puddles") and wet > 0.05:
 		count = 40 if Graphics.profile == "moyen" else 70

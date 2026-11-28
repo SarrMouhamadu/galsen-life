@@ -23,3 +23,6 @@ _personnages_sketchfab/
 # Fichiers UID temporaires
 *.uid
 textures/real_photos_senegal/
+
+# Pack de ressources externes lourd (257 Mo, conservé en local uniquement)
+GALSEN_LIFE_V2_REUSABLE_PACK/

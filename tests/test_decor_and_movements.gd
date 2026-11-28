@@ -26,11 +26,9 @@ func _run() -> void:
 	root.add_child(player)
 	player.global_position = Vector3(100, 2, 100)
 
-	assert(player.get("_lean_roll") != null, "Propriété _lean_roll doit exister sur le joueur")
-	assert(player.get("_lean_pitch") != null, "Propriété _lean_pitch doit exister sur le joueur")
-	assert(player.get("_squash_scale") != null, "Propriété _squash_scale doit exister sur le joueur")
 	assert(player.get("_step_smooth_y") != null, "Propriété _step_smooth_y doit exister sur le joueur pour le lissage des trottoirs")
-	assert(player.get("MAX_STEP_HEIGHT") != null and player.get("MAX_STEP_HEIGHT") >= 0.20, "MAX_STEP_HEIGHT doit être configuré pour franchir les trottoirs")
+	assert(player.get("_air_time") != null, "Propriété _air_time doit exister pour éviter l'animation fall sur les trottoirs")
+	assert(player.get("MAX_STEP_HEIGHT") != null and player.get("MAX_STEP_HEIGHT") >= 0.30, "MAX_STEP_HEIGHT doit être configuré pour franchir trottoirs et bordures sans sauter")
 
 	# Test du franchissement fluide de trottoir sans saut
 	var test_ground = StaticBody3D.new()
@@ -55,14 +53,28 @@ func _run() -> void:
 
 	player.global_position = Vector3(0, 0.05, -1.5)
 	var game_state = root.get_node("GameState")
-	for f in range(90):
-		game_state.touch_move = Vector2(0, 1.0) # Avancer vers l'avant (pas de saut)
+	for f in range(130):
+		game_state.touch_move = Vector2(0, 1.0) # Avancer vers l'avant en marchant (pas de saut)
 		player._physics_process(1.0 / 60.0)
 
 	print("  Position joueur après marche vers trottoir : y=%.3f, z=%.3f" % [player.global_position.y, player.global_position.z])
 	assert(player.global_position.y >= 0.15, "Le joueur doit monter sur le trottoir sans avoir besoin de sauter")
 	assert(player.global_position.z > 0.5, "Le joueur ne doit pas rester bloqué au bord du trottoir")
-	print("  [OK] Franchissement fluide de trottoir (sans saut robotique) validé avec succès !")
+	assert(player.model.scale.is_equal_approx(Vector3.ONE), "Pas de déformation cartoon sur le personnage humain")
+	assert(is_equal_approx(player.model.rotation.x, 0.0) and is_equal_approx(player.model.rotation.z, 0.0), "Le corps ne doit pas basculer rigidement depuis les pieds")
+	print("  [OK] Franchissement fluide de trottoir (sans saut) et posture humaine validés !")
+
+	# Test supplémentaire : bordure haute 0.30m franchie en marchant lentement (sans courir ni sauter)
+	sw_box.size = Vector3(20, 0.30, 10.0)
+	sw_shape.position = Vector3(0, 0.15, 5.0)
+	player.global_position = Vector3(0, 0.05, -1.2)
+	player.velocity = Vector3.ZERO
+	for f in range(180):
+		game_state.touch_move = Vector2(0, 0.85) # Marche calme (pas de sprint, pas de saut)
+		player._physics_process(1.0 / 60.0)
+	assert(player.global_position.y >= 0.28, "Le joueur doit franchir une bordure de 30 cm en marchant sans sauter (y=%.3f)" % player.global_position.y)
+	assert(player.global_position.z > 0.2, "Le joueur ne doit pas bloquer devant une bordure de 30 cm")
+	print("  [OK] Franchissement bordure haute (0.30m) en marche lente sans sauter validé !")
 
 	# Nettoyage décors de test
 	test_ground.queue_free()
@@ -79,14 +91,16 @@ func _run() -> void:
 	assert(has_sit_in_list, "L'émote 'S'asseoir' (sit) doit être présente dans NetEmotes.LIST")
 	print("  [OK] Émote 'S'asseoir' (sit) validée dans NetEmotes")
 
-	# Test des animations de saut et de chute en vol
+	# Test des animations de saut et de chute en vol (vrai saut + chute prolongée)
 	player.global_position = Vector3(0, 10, 0)
+	player._jumped = true
 	player.velocity = Vector3(0, 2.5, 0) # Montée du saut
 	player._physics_process(1.0 / 60.0)
 	if player.model and player.model.has_method("play_clip"):
 		assert(player.model._current == "jump", "L'animation 'jump' doit être active lors de la montée du saut")
 
-	player.velocity = Vector3(0, -3.0, 0) # Descente de chute
+	player._air_time = 0.35
+	player.velocity = Vector3(0, -5.0, 0) # Descente de chute
 	player._physics_process(1.0 / 60.0)
 	if player.model and player.model.has_method("play_clip"):
 		assert(player.model._current == "fall", "L'animation 'fall' doit être active lors de la descente")

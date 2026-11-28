@@ -10,12 +10,14 @@ const Vehicle = preload("res://scripts/vehicles/vehicle.gd")
 const BUS_FARE := 200
 const CAR_RAPIDE_FARE := 150
 const LINES := [
-	{"name": "Ligne 1", "type": "bus", "color": Color("f39200"), "buses": 2,
+	{"name": "Bus Tata Ligne 7 (AFTU)", "type": "tata", "color": Color("1d4ed8"), "buses": 3,
 		"stops": ["Place de l'Indépendance", "Marché Sandaga", "Restaurant Maïga", "Gare routière Petersen", "Marché Tilène", "Grande Mosquée"]},
-	{"name": "Ligne 2", "type": "coach", "color": Color("2f7fc0"), "buses": 2,
+	{"name": "Bus Tata Ligne 23 (AFTU)", "type": "tata", "color": Color("facc15"), "buses": 3,
 		"stops": ["Gare de Dakar", "Marché Kermel", "Hôpital Principal", "Assemblée nationale", "Cathédrale", "Porte du Millénaire", "Monument de la Renaissance Africaine"]},
-	{"name": "SunuBRT Ligne 1", "type": "brt", "color": Color("00a896"), "buses": 2,
-		"stops": ["Gare routière Petersen", "Marché Tilène", "Grande Mosquée", "Stade Iba Mar Diop", "Porte du Millénaire"]},
+	{"name": "SunuBRT B1 — Terminus Petersen (CETUD)", "type": "brt", "color": Color("00a896"), "buses": 3,
+		"stops": ["Gare routière Petersen", "Marché Tilène", "Grande Mosquée", "Stade Iba Mar Diop", "Porte du Millénaire", "Monument de la Renaissance Africaine"]},
+	{"name": "Dakar Dem Dikk — Ligne 1", "type": "bus", "color": Color("f39200"), "buses": 2,
+		"stops": ["Place de l'Indépendance", "Gare de Dakar", "Gare routière Petersen", "Stade Iba Mar Diop"]},
 ]
 const TAXI_CATEGORIES := [
 	{
@@ -119,7 +121,6 @@ const TAXI_CATEGORIES := [
 			{"name": "Chez Ndioufa", "place": "Chez Ndioufa"},
 			{"name": "Planet Kebab", "place": "Restaurant planet kebab"},
 			{"name": "Maxi Food", "place": "Restaurant Maxi Food"},
-			{"name": "Maxi food", "place": "Restaurant Maxi food"},
 			{"name": "Restaurant La Médinoise", "place": "Restaurant la Médinoise"},
 			{"name": "Brioche Dorée", "place": "Restaurant Brioche Dorée"},
 		]
@@ -290,6 +291,8 @@ func _end_ride() -> void:
 	_ride = null
 	_alight = false
 	player.end_ride()
+	if not is_instance_valid(v):
+		return
 	v.set_passenger(null)
 	if _ride_kind == "taxi":
 		v.resume_traffic()
@@ -340,9 +343,43 @@ func _public_vehicle_near(pp: Vector3) -> Variant:
 		var d_horiz := Vector2(pp.x - v.global_position.x, pp.z - v.global_position.z).length()
 		if d_horiz > reach or absf(pp.y - v.global_position.y) > 3.5:
 			continue
-		if v.vehicle_type in ["taxi", "car_rapide", "ndiaga", "bus", "coach", "brt"]:
+		if v.vehicle_type in ["taxi", "car_rapide", "ndiaga", "bus", "coach", "brt", "tata"]:
 			return v
 	return null
+
+
+## Dépêche immédiatement un Taxi jaune devant le joueur (appel depuis le smartphone)
+func dispatch_taxi_to_player() -> void:
+	if player == null or city == null or _ride != null or player.current_vehicle != null:
+		return
+	var pp: Vector3 = player.global_position
+	# Cherche d'abord un taxi libre proche (< 35 m), sinon en fait arriver un devant le joueur
+	var taxi = null
+	var best_d := 35.0
+	for v in get_tree().get_nodes_in_group("vehicles"):
+		if is_instance_valid(v) and v.vehicle_type == "taxi" and v.driver == null and v.passenger == null and not v.chasing:
+			var d: float = Vector2(v.global_position.x - pp.x, v.global_position.z - pp.z).length()
+			if d < best_d:
+				best_d = d
+				taxi = v
+	if taxi == null:
+		taxi = Vehicle.new()
+		taxi.vehicle_type = "taxi"
+		get_parent().add_child(taxi)
+		taxi.ai_city = city
+	var node_id: int = city.nearest_node(pp, "drive")
+	var spawn_p: Vector3 = city.node_pos[node_id] + Vector3(0, 0.2, 0)
+	if Vector2(spawn_p.x - pp.x, spawn_p.z - pp.z).length() > 18.0:
+		var fwd: Vector3 = -player.model.global_transform.basis.z if player.get("model") != null else Vector3.FORWARD
+		spawn_p = pp + Vector3(fwd.x, 0, fwd.z).normalized() * 5.0 + Vector3(0, 0.25, 0)
+	taxi.global_position = spawn_p
+	taxi.speed = 0.0
+	taxi.hold = true
+	taxi.ai_enabled = false
+	taxi.set_physics_process(true)
+	Audio.play_sfx("horn", -8.0)
+	GameState.notify.emit("🚕 Un Taxi Dakar vient d'arriver devant toi ! Choisis ta destination.")
+	_hail_taxi(taxi)
 
 
 func _stop_near(pp: Vector3) -> Variant:
@@ -361,7 +398,7 @@ func board_vehicle(v) -> bool:
 	if v.vehicle_type == "taxi":
 		_hail_taxi(v)
 		return true
-	elif v.line_name != "" or v.vehicle_type in ["bus", "coach", "brt"]:
+	elif v.line_name != "" or v.vehicle_type in ["bus", "coach", "brt", "tata"]:
 		_board_bus(v)
 		return true
 	elif v.vehicle_type in ["car_rapide", "ndiaga"]:

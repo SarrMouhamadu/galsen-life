@@ -339,6 +339,15 @@ func clear_wanted() -> void:
 	wanted = 0
 
 
+## Mécanique de déguisement (style GTA 6) : changer de vêtements sème la police
+func apply_disguise() -> void:
+	if wanted > 0:
+		var reduced: int = mini(wanted, 2)
+		wanted = maxi(wanted - 2, 0)
+		notify.emit("🎭 Nouveau look ! Ton changement d'habits sème la police (-%d étoile%s)." % [reduced, "s" if reduced > 1 else ""])
+
+
+
 ## Ligne du relevé de compte (« +5 000 FCFA : dépôt »), datée du jour de jeu
 func bank_note(text: String) -> void:
 	bank_log.append("Jour %d — %s" % [day, text])

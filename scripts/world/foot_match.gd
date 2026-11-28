@@ -239,7 +239,7 @@ func _update_ball(delta: float) -> void:
 			return
 		"post":
 			_note("Poteau !", true)
-			Audio.play_sfx("hit", -6.0)
+			Audio.play_sfx("thud", -6.0)
 		"out":
 			_note("Ballon dehors ! Remise en jeu.", true)
 			_set_restart(1 - maxi(last_team, 0), Vector2(clampf(ball.p.x, -HL + 2.0, HL - 2.0), signf(ball.p.z) * (HW - 0.6)))

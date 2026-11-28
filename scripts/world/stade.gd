@@ -77,7 +77,7 @@ func _on_goal_scored() -> void:
 	GameState.notify.emit("⚽ BUUUUUUT AU STADE IBA MAR DIOP ! 🎉")
 	Audio.play_sfx("coin")
 	if player:
-		GameState.earn(500, "Prime de but au Stade")
+		GameState.add_money(500, "Prime de but au Stade")
 	# Replacer le ballon au centre après 2 secondes
 	get_tree().create_timer(2.0).timeout.connect(func():
 		if _ball and is_instance_valid(_ball):
@@ -309,9 +309,13 @@ func interact(id: String) -> void:
 		"sprint_100m":
 			_start_sprint()
 		"podium_joj":
-			GameState.notify.emit("🏅 Félicitations ! Champion JOJ Dakar 2026 !")
-			Audio.play_sfx("coin")
-			GameState.earn(1000, "Prime Médaille d'Or JOJ")
+			if not get_meta("podium_claimed", false):
+				set_meta("podium_claimed", true)
+				GameState.notify.emit("🏅 Félicitations ! Champion JOJ Dakar 2026 !")
+				Audio.play_sfx("coin")
+				GameState.add_money(1000, "Prime Médaille d'Or JOJ")
+			else:
+				GameState.notify.emit("🏅 Tu as déjà reçu ta médaille d'or JOJ !")
 		"aller_wade":
 			if GameState.spend(500):
 				GameState.notify.emit("🚌 En route pour le Stade Abdoulaye Wade...")
@@ -344,7 +348,7 @@ func _finish_sprint() -> void:
 	if _sprint_time < _sprint_best:
 		_sprint_best = _sprint_time
 		GameState.notify.emit("🥇 NOUVEAU RECORD DU 100m JOJ : %s s ! (+2 000 FCFA)" % time_str)
-		GameState.earn(2000, "Record 100m JOJ")
+		GameState.add_money(2000, "Record 100m JOJ")
 		Audio.play_sfx("coin")
 	else:
 		GameState.notify.emit("🏁 100m terminé en %s s ! (Record : %.2f s)" % [time_str, _sprint_best])

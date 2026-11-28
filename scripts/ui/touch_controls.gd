@@ -259,7 +259,8 @@ func _input(event: InputEvent) -> void:
 				_joy_index = idx
 				_joy_center = p
 				_joy_vec = Vector2.ZERO
-			elif _look_index == -1:
+			elif _look_index == -1 and p.y > 90.0:
+				# Ignore la barre haute du HUD (Micro, Chat, Carte, Pause) pour ne pas tourner la caméra
 				_look_index = idx
 		else:
 			if _btn_touch.has(idx):

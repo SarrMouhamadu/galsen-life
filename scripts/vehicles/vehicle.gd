@@ -16,14 +16,15 @@ const TYPES := {
 	"van": {"name": "Camionnette Jumbo", "size": Vector3(2.6, 2.7, 5.4), "speed": 21.0, "accel": 6.5, "steer": 1.8, "cam": 9.0},
 	"ndiaga": {"name": "Ndiaga Ndiaye", "size": Vector3(2.5, 2.6, 6.0), "speed": 19.0, "accel": 5.5, "steer": 1.7, "cam": 10.0},
 	"army": {"name": "Jeep militaire", "size": Vector3(2.3, 1.7, 4.7), "speed": 28.0, "accel": 11.0, "steer": 2.1, "cam": 8.0},
-	"brt": {"name": "SunuBRT 100% Électrique", "size": Vector3(2.65, 3.4, 14.5), "speed": 24.0, "accel": 6.0, "steer": 1.2, "cam": 16.0},
+	"brt": {"name": "SunuBRT 100% Électrique (CETUD)", "size": Vector3(2.65, 3.4, 14.5), "speed": 24.0, "accel": 6.0, "steer": 1.2, "cam": 16.0},
+	"tata": {"name": "Bus Tata (AFTU Dakar)", "size": Vector3(2.45, 3.0, 9.2), "speed": 20.0, "accel": 5.0, "steer": 1.4, "cam": 12.5},
 	"charette": {"name": "Charrette traditionnelle", "size": Vector3(1.6, 1.8, 4.4), "speed": 14.0, "accel": 5.0, "steer": 2.4, "cam": 6.5},
 }
 const FUEL_PER_M := 100.0 / 15000.0 ## % de réservoir par mètre parcouru
-const RADIO_TYPES := ["taxi", "car_rapide", "clando", "police", "bus", "coach", "ndiaga", "brt", "suv"]
-const ENGINE_PITCH := {"army": 0.6, "taxi": 0.78, "car_rapide": 0.55, "jakarta": 1.05, "grosse_moto": 0.85, "clando": 0.78, "suv": 0.65, "police": 0.8, "bus": 0.42, "coach": 0.42, "ndiaga": 0.5, "brt": 0.35, "charette": 0.0}
+const RADIO_TYPES := ["taxi", "car_rapide", "clando", "police", "bus", "coach", "ndiaga", "brt", "tata", "suv"]
+const ENGINE_PITCH := {"army": 0.6, "taxi": 0.78, "car_rapide": 0.55, "jakarta": 1.05, "grosse_moto": 0.85, "clando": 0.78, "suv": 0.65, "police": 0.8, "bus": 0.42, "coach": 0.42, "ndiaga": 0.5, "brt": 0.35, "tata": 0.46, "charette": 0.0}
 ## Les grands véhicules évitent les ruelles trop étroites.
-const MIN_ROAD := {"bus": 8.0, "coach": 8.0, "car_rapide": 6.0, "ndiaga": 6.0, "brt": 9.0}
+const MIN_ROAD := {"bus": 8.0, "coach": 8.0, "car_rapide": 6.0, "ndiaga": 6.0, "brt": 9.0, "tata": 7.0}
 ## Vrais modèles 3D : packs CC0 de Quaternius (tools/convert_vehicles.py) et modèles Sketchfab « sf_* »
 ## (tools/convert_sketchfab.py, auteurs crédités dans vehicles/CREDITS.md, gardent leurs propres couleurs).
 ## type → [fichiers possibles, {matériau: nouvelle couleur}]
@@ -34,6 +35,7 @@ const MODELS := {
 	"police": [["police", "sf_caprice", "sf_caprice78"], {"Black": Color("1d3557"), "WhiteLights": Color("ff1f3d")}],
 	"army": [["suv"], {"White": Color("4b5320"), "Black": Color("2f3414")}],
 	"bus": [["bus"], {"Top": Color("f39200"), "Bottom": Color("f39200"), "Material": Color("c46f00")}],
+	"tata": [["bus"], {"Top": Color("f8fafc"), "Bottom": Color("1d4ed8"), "Material": Color("facc15")}],
 	"coach": [["sf_coach"], {}],
 	"car_rapide": [["sf_car_rapide"], {}],
 	"van": [["van"], {"Red": Color("c1121f")}],
@@ -90,6 +92,7 @@ var _body: Node3D
 var _brake_mat: StandardMaterial3D
 var _reverse_mat: StandardMaterial3D
 var _headlight: SpotLight3D
+var _drift_particles: CPUParticles3D
 var _braking := false
 var _honked := false
 var _lod_acc := 0.0
@@ -917,8 +920,12 @@ func set_driver(d) -> void:
 			_reverse_mat.emission_energy_multiplier = 0.0
 		if _headlight:
 			_headlight.visible = false
+		if _drift_particles:
+			_drift_particles.emitting = false
 		if _body:
-			_body.rotation = Vector3.ZERO
+			# Préserver rotation.y (certains modèles comme sf_bmw2002 sont orientés à PI)
+			_body.rotation.x = 0.0
+			_body.rotation.z = 0.0
 	if _rider:
 		_rider.visible = (d == null) if vehicle_type == "charette" else (d != null)
 
@@ -1096,7 +1103,30 @@ func _route_drive(delta: float) -> Vector2:
 	return Vector2(steer, tgt)
 
 
+func alert_pedestrians_ahead(range_m: float = 25.0) -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	var forward := -global_transform.basis.z
+	forward.y = 0.0
+	if forward.is_zero_approx():
+		forward = Vector3.FORWARD
+	else:
+		forward = forward.normalized()
+	for p in tree.get_nodes_in_group("pedestrians"):
+		if not is_instance_valid(p) or not (p is Node3D):
+			continue
+		var to_p: Vector3 = p.global_position - global_position
+		to_p.y = 0.0
+		var dist := to_p.length()
+		if dist > 0.5 and dist < range_m:
+			if forward.dot(to_p.normalized()) > 0.3:
+				if p.has_method("panic_dodge"):
+					p.panic_dodge(global_position)
+
+
 func _honk() -> void:
+	alert_pedestrians_ahead(25.0)
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or cam.global_position.distance_to(global_position) > 45.0 or randf() < 0.4:
 		return
@@ -1135,6 +1165,7 @@ func _physics_process(delta: float) -> void:
 	if driver:
 		if Input.is_action_just_pressed("horn") or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_STICK):
 			Audio.play_sfx("horn")
+			alert_pedestrians_ahead(28.0)
 		if Input.is_action_just_pressed("radio") and vehicle_type in RADIO_TYPES:
 			Audio.toggle_radio()
 		if Input.is_action_just_pressed("car_return"):
@@ -1256,23 +1287,58 @@ func _physics_process(delta: float) -> void:
 		_update_horse_animation(delta)
 
 
-## Sensations de conduite du joueur : carrosserie qui penche et plonge, crissement des pneus
+func _ensure_drift_particles() -> void:
+	if _drift_particles != null or not is_inside_tree():
+		return
+	_drift_particles = CPUParticles3D.new()
+	_drift_particles.name = "DriftSmoke"
+	_drift_particles.emitting = false
+	_drift_particles.amount = 20
+	_drift_particles.lifetime = 0.6
+	_drift_particles.explosiveness = 0.1
+	_drift_particles.direction = Vector3(0, 0.4, 1.0)
+	_drift_particles.spread = 40.0
+	_drift_particles.gravity = Vector3(0, 1.2, 0)
+	_drift_particles.initial_velocity_min = 2.0
+	_drift_particles.initial_velocity_max = 5.0
+	_drift_particles.scale_amount_min = 0.3
+	_drift_particles.scale_amount_max = 1.0
+	_drift_particles.position = Vector3(0, 0.15, size.z * 0.4)
+	var pmat := StandardMaterial3D.new()
+	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pmat.albedo_color = Color(0.85, 0.82, 0.78, 0.3)
+	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var pmesh := SphereMesh.new()
+	pmesh.radius = 0.3
+	pmesh.height = 0.6
+	pmesh.material = pmat
+	_drift_particles.mesh = pmesh
+	add_child(_drift_particles)
+
+
+## Sensations de conduite du joueur : carrosserie qui penche et plonge, crissement des pneus, fumée de drift
 func _drive_feel(delta: float, steer: float) -> void:
 	_crash_cd -= delta
 	var acc := (speed - _prev_speed) / maxf(delta, 0.001)
 	_prev_speed = speed
 	var r := clampf(absf(speed) / max_speed, 0.0, 1.0)
 	if _body:
-		var roll := clampf(-steer * r * 0.07 + slip * 0.18, -0.12, 0.12) # vers l'extérieur du virage
-		var dive := clampf(acc * 0.006, -0.06, 0.05)
-		_body.rotation.z = lerpf(_body.rotation.z, roll, 1.0 - exp(-6.0 * delta))
-		_body.rotation.x = lerpf(_body.rotation.x, dive, 1.0 - exp(-6.0 * delta))
+		var roll := clampf(-steer * r * 0.12 + slip * 0.22, -0.16, 0.16) # Roulis GTA 6 vers l'extérieur du virage
+		var dive := clampf(acc * 0.012, -0.12, 0.08) # Tangage suspension (accélération / freinage)
+		_body.rotation.z = lerpf(_body.rotation.z, roll, 1.0 - exp(-7.0 * delta))
+		_body.rotation.x = lerpf(_body.rotation.x, dive, 1.0 - exp(-7.0 * delta))
 	var skid := 0.0
-	if absf(speed) > 6.0:
-		skid = maxf((absf(slip) - 0.1) * 4.0, 0.0)
-		if _braking and acc < -12.0:
-			skid = maxf(skid, 0.6)
+	if absf(speed) > 5.5:
+		skid = maxf((absf(slip) - 0.08) * 4.2, 0.0)
+		if _braking and acc < -10.0:
+			skid = maxf(skid, 0.65)
 	Audio.set_screech(skid)
+	if skid > 0.3:
+		_ensure_drift_particles()
+		if _drift_particles:
+			_drift_particles.emitting = true
+	elif _drift_particles and _drift_particles.emitting:
+		_drift_particles.emitting = false
 
 
 ## Feux stop, feux de recul et phares (voiture du joueur seulement)
@@ -1292,16 +1358,17 @@ func _make_lights() -> void:
 	for sx in [-1.0, 1.0]:
 		Mk.box(parent, Vector3(size.x * 0.16, size.y * 0.07, 0.05), Vector3(sx * size.x * 0.36, size.y * 0.5, size.z / 2.0 + 0.02), Color.WHITE, false, _brake_mat)
 		Mk.box(parent, Vector3(size.x * 0.08, size.y * 0.05, 0.05), Vector3(sx * size.x * 0.2, size.y * 0.42, size.z / 2.0 + 0.02), Color.WHITE, false, _reverse_mat)
-	if Graphics.get_value("lamp_lights") > 0:
-		_headlight = SpotLight3D.new()
-		_headlight.position = Vector3(0, size.y * 0.45, -size.z / 2.0 - 0.1)
-		_headlight.rotation.x = -0.08
-		_headlight.spot_range = 32.0
-		_headlight.spot_angle = 38.0
-		_headlight.light_energy = 2.2
-		_headlight.light_color = Color("fff4dc")
-		_headlight.visible = false
-		parent.add_child(_headlight)
+	# Phares directionnels de nuit (visibilité réaliste sur les routes de Dakar)
+	_headlight = SpotLight3D.new()
+	_headlight.name = "PharesAvant"
+	_headlight.position = Vector3(0, size.y * 0.45, -size.z / 2.0 - 0.1)
+	_headlight.rotation.x = -0.08
+	_headlight.spot_range = 38.0
+	_headlight.spot_angle = 42.0
+	_headlight.light_energy = 2.4
+	_headlight.light_color = Color("fff6e4")
+	_headlight.visible = false
+	parent.add_child(_headlight)
 
 
 func _update_lights() -> void:
@@ -1313,6 +1380,17 @@ func _update_lights() -> void:
 	_reverse_mat.emission_energy_multiplier = 3.0 if speed < -0.5 else 0.0
 	if _headlight:
 		_headlight.visible = night
+
+
+func _shake_camera_on_crash(impact: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var rig: Node = cam.get_parent()
+	while rig != null and not rig.has_method("add_trauma"):
+		rig = rig.get_parent()
+	if rig and rig.has_method("add_trauma"):
+		rig.add_trauma(clampf(impact * 0.05, 0.2, 0.85))
 
 
 func _handle_collisions(pre: Vector3) -> void:
@@ -1332,6 +1410,7 @@ func _handle_collisions(pre: Vector3) -> void:
 				_crash_cd = 0.8
 				Audio.play_sfx("crash", clampf(-16.0 + impact, -14.0, 0.0))
 				GameState.rumble(0.6, 0.8, 0.3)
+				_shake_camera_on_crash(impact)
 			if driver and impact > 8.0 and _crash_cd > 0.75:
 				var before := condition
 				condition = maxf(0.0, condition - impact * 1.2 * (1.0 - 0.05 * GameState.skill_level("conduite")))
@@ -1375,6 +1454,10 @@ func _check_pedestrians() -> void:
 		if p.knocked or not p.visible:
 			continue
 		var local := to_local(p.global_position)
+		# Esquive réflexe d'urgence si la voiture fonce vers le passant
+		if local.z < -0.5 and local.z > -15.0 and absf(local.x) < size.x + 1.8:
+			if p.has_method("panic_dodge"):
+				p.panic_dodge(global_position)
 		if absf(local.x) < size.x / 2.0 + 0.4 and absf(local.z) < size.z / 2.0 + 0.5 and local.y > -1.0 and local.y < 2.5:
 			p.hit_by_vehicle()
 			Audio.play_sfx("thud")

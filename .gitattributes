@@ -1,0 +1,4 @@
+# Les scripts exécutés sous Linux/macOS doivent rester en LF (CRLF casse bash et systemd)
+*.sh      text eol=lf
+*.service text eol=lf
+*.py      text eol=lf

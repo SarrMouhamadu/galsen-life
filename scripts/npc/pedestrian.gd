@@ -26,6 +26,29 @@ const SKINS := [Color("4a2c1d"), Color("5c3a24"), Color("6b4430"), Color("3d2416
 const HURT := ["Aïe !", "Wouy !", "Yow, bàyyi ma !", "Lan la ?!", "Dangay def lan ?!"]
 const ANGRY := ["Ñëwal fii ! (viens ici !)", "Dinaa la dóor ! (je vais te frapper !)", "Yaa ngi may xas ?!", "Kaay ! Kaay ! (viens !)"]
 const SCARED := ["Wallaay ! Ndimbal ! (au secours !)", "Police ! Police !", "Dama ragal ! (j'ai peur !)"]
+const DODGE_EXCLAMATIONS := [
+	"Attentiooon !",
+	"Yow, dangay dof ?! (t'es fou ?)",
+	"Wouy, bul ma daan !",
+	"Regarde devant toi !",
+	"Hééé, fais doucement !",
+	"Wallaay, tu roules comme un malade !"
+]
+const GREETINGS := [
+	"Asalaa maalekum !",
+	"Nanga def !",
+	"Salam mon frère !",
+	"Mba jam rekk ?",
+	"Na nga fanaane ?",
+	"Salamalekum grand !"
+]
+const PHONE_STATUSES := [
+	"📱 « Message WhatsApp... »",
+	"📱 « Wave : Transfert reçu ! »",
+	"📱 « TikTok Dakar en direct... »",
+	"📱 « Vocal en cours... »",
+	"📱 « Xaral ma xool sama téléphone... »"
+]
 
 const VENDOR_ITEMS := {
 	"arachides": {"name": "Arachides chaudes", "price": 100, "satiety": 15, "shouts": ["« Gerte thiaf ! Arachides chaudes ! »", "« Arachides bien grillées ! 100 F ! »"]},
@@ -81,6 +104,12 @@ var _walk_t := 0.0
 var _model: Node3D
 var _bubble: Label3D
 var _bubble_t := 0.0
+# Routines d'écosystème vivant GTA 6 (esquive d'urgence, smartphone, salutations)
+var _panic_t := 0.0
+var _greet_cooldown := 0.0
+var _phone_timer := 0.0
+var _is_texting := false
+var _texting_duration := 0.0
 
 
 func setup(p_city, rng: RandomNumberGenerator, near: Vector3) -> void:
@@ -158,6 +187,40 @@ func _process(delta: float) -> void:
 	if mood != "":
 		_brawl(delta)
 		return
+
+	if _panic_t > 0.0:
+		_panic_t -= delta
+
+	# Salutations spontanées de proximité (Teranga sénégalaise) si le joueur passe à pied
+	if _greet_cooldown > 0.0:
+		_greet_cooldown -= delta
+	elif not is_crossing and not is_vendor and GameState.player_ref and is_instance_valid(GameState.player_ref):
+		var p_ref: Node3D = GameState.player_ref
+		if p_ref.visible and p_ref.get("current_vehicle") == null and p_ref.get("riding") == null:
+			if global_position.distance_to(p_ref.global_position) < 2.8:
+				_greet_cooldown = randf_range(25.0, 50.0)
+				say(GREETINGS.pick_random())
+
+	# Routine smartphone (GTA 6 ambiance) : consultation des messages / Wave / WhatsApp
+	if not is_crossing and not is_vendor and _panic_t <= 0.0:
+		if _is_texting:
+			_texting_duration -= delta
+			_slow_target = 0.0
+			_vel = 0.0
+			if _model:
+				_model.locomote(0.0)
+			if _texting_duration <= 0.0:
+				_is_texting = false
+				_phone_timer = randf_range(30.0, 70.0)
+			return
+		else:
+			_phone_timer -= delta
+			if _phone_timer <= 0.0:
+				_phone_timer = randf_range(30.0, 70.0)
+				if randf() < 0.4:
+					_is_texting = true
+					_texting_duration = randf_range(3.5, 6.0)
+					say(PHONE_STATUSES.pick_random())
 
 	# Comportement de vendeur ambulant : crie ses produits
 	if is_vendor:
@@ -300,10 +363,12 @@ func buy(buyer) -> void:
 
 ## Direction perpendiculaire au trottoir (vers l'extérieur de la rue)
 func _across() -> Vector3:
+	if city == null or not city.get("node_pos"):
+		return Vector3.RIGHT * _side
 	var d: Vector3 = city.node_pos[_to] - city.node_pos[_from]
 	d.y = 0.0
 	if d.length() < 0.01:
-		return Vector3.ZERO
+		return Vector3.RIGHT * _side
 	d = d.normalized()
 	return Vector3(-d.z, 0, d.x) * _side
 
@@ -383,6 +448,27 @@ func say(text: String) -> void:
 	_bubble.text = text
 	_bubble.visible = true
 	_bubble_t = 3.0
+
+
+## Esquive réflexe d'urgence quand une voiture fonce ou klaxonne (IA type GTA 6)
+func panic_dodge(threat_pos: Vector3) -> void:
+	if knocked or _panic_t > 0.0:
+		return
+	_panic_t = 2.0
+	_is_texting = false
+	_texting_duration = 0.0
+	say(DODGE_EXCLAMATIONS.pick_random())
+	var to_me := global_position - threat_pos
+	to_me.y = 0.0
+	var across := _across()
+	var side_dir: float = signf(to_me.dot(across))
+	if side_dir == 0.0:
+		side_dir = float(_side)
+	_dodge_target = clampf(_dodge + side_dir * 1.5, -LANE_MAX * 1.8, LANE_MAX * 1.8)
+	_slow_target = 1.6 # accélération réflexe pour s'écarter
+	position += across * side_dir * 0.45
+	if _model:
+		_model.locomote(_speed * 2.2)
 
 
 func hit_by_vehicle() -> void:

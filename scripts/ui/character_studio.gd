@@ -375,6 +375,9 @@ func _init(initial_char_id: String = "", p_launch_on_save: bool = false) -> void
 
 
 func _ready() -> void:
+	GameState.typing = true
+	if not OS.has_feature("mobile"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	anchor_right = 1.0
 	anchor_bottom = 1.0
 	focus_mode = Control.FOCUS_ALL
@@ -1300,6 +1303,7 @@ func _save_and_close() -> void:
 			elif p.get("model") and p.model.has_method("set_outfit"):
 				p.model.set_outfit(current_outfit)
 
+	GameState.typing = false
 	closed.emit(true)
 	if launch_game_on_save:
 		if tree and tree.current_scene and tree.current_scene.scene_file_path != "res://scenes/main.tscn":
@@ -1310,5 +1314,6 @@ func _save_and_close() -> void:
 
 
 func _cancel_and_close() -> void:
+	GameState.typing = false
 	closed.emit(false)
 	queue_free()
