@@ -16,12 +16,14 @@ var main
 var station_pos := Vector3(692.0, 0.2, -50.0)
 var spots: Array = [] ## {id, pos, label}
 
-# La rame du TER
+# Les 2 rames du TER (Voie 1 départ + Voie 2 arrivée en sens inverse → toujours un TER visible !)
 var _train_node: Node3D
+var _train2_node: Node3D
 var _train_pos_t := 0.0 ## progression 0.0 à 1.0 le long des voies
+var _train2_pos_t := 0.55
 var _train_speed := 0.0
 var _train_state := "station" ## "station", "departing", "running", "arriving"
-var _dwell_timer := 8.0
+var _dwell_timer := 10.0
 var _riding := false
 
 # Points de rails (départ de la Gare de Dakar vers le Nord)
@@ -30,11 +32,14 @@ var _rail_pts := PackedVector3Array()
 
 func _ready() -> void:
 	if city and city.places.has("Gare de Dakar"):
-		station_pos = city.places["Gare de Dakar"] + Vector3(12.0, 0, -5.0)
+		station_pos = city.places["Gare de Dakar"] + Vector3(8.0, 0, -4.0)
 
 	_build_tracks()
 	_build_station_platform()
-	_build_train()
+	_train_node = _build_train("TER_Train_1")
+	_train2_node = _build_train("TER_Train_2")
+	_update_train_transform()
+	_update_train2_transform()
 
 
 func _process(delta: float) -> void:
@@ -74,6 +79,13 @@ func _process(delta: float) -> void:
 					_exit_train()
 
 
+	# 2ème rame TER qui arrive en sens inverse sur la voie jumelle (toujours un train en mouvement)
+	_train2_pos_t -= (18.0 * delta) / 420.0
+	if _train2_pos_t < 0.0:
+		_train2_pos_t = 1.0
+	_update_train2_transform()
+
+
 func _advance_train(delta: float) -> void:
 	var total_len := 420.0 # Longueur de la ligne modélisée
 	_train_pos_t += (_train_speed * delta) / total_len
@@ -82,15 +94,24 @@ func _advance_train(delta: float) -> void:
 	_update_train_transform()
 
 
+func _sample_rail(t: float) -> Array:
+	var segs := _rail_pts.size() - 1
+	var scaled := clampf(t, 0.0, 0.9999) * float(segs)
+	var idx := mini(int(scaled), segs - 1)
+	var frac := scaled - float(idx)
+	var p1: Vector3 = _rail_pts[idx]
+	var p2: Vector3 = _rail_pts[idx + 1]
+	var dir := (p2 - p1).normalized()
+	return [p1.lerp(p2, frac), dir]
+
+
 func _update_train_transform() -> void:
 	if _rail_pts.size() < 2 or not _train_node:
 		return
-	var idx := int(_train_pos_t * float(_rail_pts.size() - 2))
-	var frac := fmod(_train_pos_t * float(_rail_pts.size() - 2), 1.0)
-	var p1: Vector3 = _rail_pts[idx]
-	var p2: Vector3 = _rail_pts[idx + 1]
-	_train_node.global_position = p1.lerp(p2, frac) + Vector3(0, 0.45, 0)
-	var dir := (p2 - p1).normalized()
+	var s := _sample_rail(_train_pos_t)
+	var pos: Vector3 = s[0]
+	var dir: Vector3 = s[1]
+	_train_node.global_position = pos + Vector3(0, 0.45, 0)
 	if dir.length() > 0.01:
 		_train_node.rotation.y = atan2(-dir.x, -dir.z)
 
@@ -99,49 +120,59 @@ func _update_train_transform() -> void:
 		player.global_position = _train_node.global_position + Vector3(0, 1.2, 0)
 
 
+func _update_train2_transform() -> void:
+	if _rail_pts.size() < 2 or not _train2_node:
+		return
+	var s := _sample_rail(_train2_pos_t)
+	var pos: Vector3 = s[0]
+	var dir: Vector3 = s[1]
+	var right := Vector3(-dir.z, 0.0, dir.x)
+	_train2_node.global_position = pos + right * 4.4 + Vector3(0, 0.45, 0)
+	if dir.length() > 0.01:
+		_train2_node.rotation.y = atan2(dir.x, dir.z)
+
+
 # --- Construction des voies et du quai ---------------------------------------
 
 func _build_tracks() -> void:
-	var origin := station_pos + Vector3(4.0, 0, 0)
-	# Tracé de la ligne ferroviaire longeant la zone portuaire vers le nord
+	# Voie 1 alignée pile devant le quai de la Gare de Dakar
+	var origin := station_pos + Vector3(4.0, 0, -25.0)
 	_rail_pts.append(origin)
 	_rail_pts.append(origin + Vector3(0, 0, -80.0))
 	_rail_pts.append(origin + Vector3(-25.0, 0, -180.0))
 	_rail_pts.append(origin + Vector3(-60.0, 0, -290.0))
 	_rail_pts.append(origin + Vector3(-85.0, 0, -420.0))
 
-	# Ballast, traverses et doubles rails
-	for i in range(_rail_pts.size() - 1):
-		var a: Vector3 = _rail_pts[i]
-		var b: Vector3 = _rail_pts[i + 1]
-		var dist := a.distance_to(b)
-		var center := (a + b) / 2.0
-		var dir := (b - a).normalized()
-		var yaw := atan2(-dir.x, -dir.z)
+	# Double voie (Voie 1 départ + Voie 2 arrivée) : ballast, traverses et rails
+	for track_off: float in [0.0, 4.4]:
+		for i in range(_rail_pts.size() - 1):
+			var dir_ab := (_rail_pts[i + 1] - _rail_pts[i]).normalized()
+			var right_ab: Vector3 = Vector3(-dir_ab.z, 0.0, dir_ab.x) * track_off
+			var a: Vector3 = _rail_pts[i] + right_ab
+			var b: Vector3 = _rail_pts[i + 1] + right_ab
+			var dist := a.distance_to(b)
+			var center := (a + b) / 2.0
+			var dir := (b - a).normalized()
+			var yaw := atan2(-dir.x, -dir.z)
 
-		# 1. Lit de ballast (gravier sombre)
-		var bal := Mk.box(self, Vector3(5.5, 0.15, dist), center + Vector3(0, 0.08, 0), Color("3d405b"))
-		bal.rotation.y = yaw
+			var bal := Mk.box(self, Vector3(4.2, 0.15, dist), center + Vector3(0, 0.08, 0), Color("3d405b"))
+			bal.rotation.y = yaw
 
-		# 2. Traverses en béton (tous les 2 mètres)
-		var count := int(dist / 2.2)
-		for k in count:
-			var tp := a.lerp(b, float(k) / count) + Vector3(0, 0.18, 0)
-			var tie := Mk.box(self, Vector3(3.2, 0.12, 0.28), tp, Color("6c757d"))
-			tie.rotation.y = yaw
+			var count := int(dist / 2.8)
+			for k in count:
+				var tp := a.lerp(b, float(k) / maxf(1.0, float(count))) + Vector3(0, 0.18, 0)
+				var tie := Mk.box(self, Vector3(2.8, 0.12, 0.26), tp, Color("6c757d"))
+				tie.rotation.y = yaw
 
-		# 3. Deux rails d'acier
-		for side in [-1.0, 1.0]:
-			var r_center: Vector3 = center + Vector3(-dir.z, 0, dir.x) * (float(side) * 0.95) + Vector3(0, 0.26, 0)
-			var rail := Mk.box(self, Vector3(0.08, 0.14, dist), r_center, Color("ced4da"))
-			rail.rotation.y = yaw
+			for side in [-1.0, 1.0]:
+				var r_center: Vector3 = center + Vector3(-dir.z, 0, dir.x) * (float(side) * 0.9) + Vector3(0, 0.26, 0)
+				var rail := Mk.box(self, Vector3(0.08, 0.14, dist), r_center, Color("ced4da"))
+				rail.rotation.y = yaw
 
-		# 4. Poteaux caténaires électriques (tous les 35 mètres)
-		if i % 2 == 0:
-			var mast_p := a + Vector3(-dir.z, 0, dir.x) * 3.4 + Vector3(0, 3.2, 0)
-			Mk.cyl(self, 0.14, 0.14, 6.4, mast_p, Color("495057"), false, 8)
-			# Bras de suspension
-			Mk.box(self, Vector3(2.8, 0.08, 0.08), mast_p + Vector3(dir.z, 0, -dir.x) * 1.4 + Vector3(0, 3.0, 0), Color("495057"))
+			if track_off == 0.0 and i % 2 == 0:
+				var mast_p := a + Vector3(-dir.z, 0, dir.x) * 2.2 + Vector3(0, 3.2, 0)
+				Mk.cyl(self, 0.14, 0.14, 6.4, mast_p, Color("495057"), false, 8)
+				Mk.box(self, Vector3(5.6, 0.08, 0.08), mast_p + Vector3(0, 3.0, 0), Color("495057"))
 
 
 func _build_station_platform() -> void:
@@ -168,19 +199,30 @@ func _build_station_platform() -> void:
 	Mk.box(self, Vector3(0.2, 1.8, 8.5), board_pos, Color("111111"))
 	Mk.label(self, "🚆 TER DAKAR — QUAI 1\nEXPRESS DIAMNIADIO / STADE WADE — 160 KM/H", board_pos + Vector3(-0.15, 0, 0), 42, Color("ff7b00"))
 
+	# Grand portique lumineux visible de loin : "GARE TER DAKAR"
+	var gate_pos := q_pos + Vector3(-3.8, 0.0, 0.0)
+	for gz in [-4.5, 4.5]:
+		Mk.cyl(self, 0.22, 0.24, 8.5, gate_pos + Vector3(0, 4.25, gz), Color("0b2545"), true, 8)
+	Mk.box(self, Vector3(0.45, 2.0, 10.5), gate_pos + Vector3(0, 7.6, 0), Color("ff7b00"), false, Mk.mat(Color("ff7b00"), 1.2))
+	var big_lbl := Mk.label(self, "🚆 GARE TER DAKAR — SENTER", gate_pos + Vector3(-0.3, 7.6, 0), 54, Color.WHITE, false)
+	big_lbl.rotation.y = -PI * 0.5
+	# Rampe douce d'accès au quai (pour monter à pied sans sauter)
+	var ramp := Mk.box(self, Vector3(3.2, 0.2, 5.0), q_pos + Vector3(-4.2, 0.28, 0.0), Color("adb5bd"), true)
+	ramp.rotation.z = 0.22
+
 	# Point d'interaction pour monter à bord du TER
 	var board_spot := q_pos + Vector3(1.2, 0.65, 0)
 	spots.append({"id": "ter_monter", "pos": board_spot, "label": "Prendre le TER Dakar (Express Diamniadio — 500 FCFA)"})
-	var ring := Mk.cyl(self, 1.4, 1.4, 0.05, board_spot + Vector3(0, 0.05, 0), Color("ff7b00"), false, 24)
+	Mk.cyl(self, 1.4, 1.4, 0.05, board_spot + Vector3(0, 0.05, 0), Color("ff7b00"), false, 24)
 	Mk.label(self, "🚆 Accès Voyageurs TER", board_spot + Vector3(0, 2.2, 0), Mk.NAME_SIZE, Color("ff7b00"))
 
 
 # --- Rame Alstom Coradia Polyvalent TER Dakar ---------------------------------
 
-func _build_train() -> void:
-	_train_node = Node3D.new()
-	_train_node.name = "TER_Train"
-	add_child(_train_node)
+func _build_train(train_name := "TER_Train") -> Node3D:
+	var tnode := Node3D.new()
+	tnode.name = train_name
+	add_child(tnode)
 
 	# 2 Voitures articulées de 14 mètres chacune (total 28 mètres)
 	var col_blue := Color("0b2545") # Bleu nuit TER officiel
@@ -192,7 +234,7 @@ func _build_train() -> void:
 		var z_offset := -7.5 if car_idx == 0 else 7.5
 		var car := Node3D.new()
 		car.position.z = z_offset
-		_train_node.add_child(car)
+		tnode.add_child(car)
 
 		# 1. Châssis inférieur bleu marine
 		Mk.box(car, Vector3(2.9, 0.9, 13.5), Vector3(0, 0.45, 0), col_blue)
@@ -239,9 +281,8 @@ func _build_train() -> void:
 					wheel.rotation.z = PI / 2.0
 
 	# Soufflet d'intercirculation flexible entre les deux voitures
-	Mk.box(_train_node, Vector3(2.6, 2.5, 1.8), Vector3(0, 2.0, 0), Color("1b1b1b"))
-
-	_update_train_transform()
+	Mk.box(tnode, Vector3(2.6, 2.5, 1.8), Vector3(0, 2.0, 0), Color("1b1b1b"))
+	return tnode
 
 
 # --- Interactions -------------------------------------------------------------
