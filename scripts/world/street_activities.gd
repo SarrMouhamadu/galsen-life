@@ -8,8 +8,8 @@ extends Node3D
 const Mk = preload("res://scripts/util/mk.gd")
 const RealCharacter = preload("res://scripts/util/real_character.gd")
 
-const ACTIVE_RANGE := 130.0
-const FULL_ANIM_RANGE := 55.0
+const ACTIVE_RANGE := 95.0
+const FULL_ANIM_RANGE := 38.0
 const DYNAMIC_RECYCLE_DIST := 115.0
 
 const FOOT_SHOUTS := ["Passe ! Passe !", "Balle bi !", "GOOOAL !", "Joli dribble !", "Tire ! Tire !"]
@@ -413,9 +413,10 @@ func _process(delta: float) -> void:
 		if spot["active"] != is_active:
 			spot["active"] = is_active
 			spot["root"].visible = is_active
+			spot["root"].process_mode = Node.PROCESS_MODE_INHERIT if is_active else Node.PROCESS_MODE_DISABLED
 		if not is_active:
 			continue
-		var hz := 0.0 if dist <= FULL_ANIM_RANGE else 12.0
+		var hz := 0.0 if dist <= FULL_ANIM_RANGE else (10.0 if dist <= 65.0 else 4.0)
 		for a in spot["actors"]:
 			if is_instance_valid(a["char"]):
 				a["char"].set_anim_rate(hz)

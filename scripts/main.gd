@@ -414,9 +414,9 @@ func _process(delta: float) -> void:
 			if p.visible != show:
 				p.visible = show
 				p.process_mode = Node.PROCESS_MODE_INHERIT if show else Node.PROCESS_MODE_DISABLED
-			# Animation : complète de près, 15 puis 8 images/s plus loin (le mouvement reste fluide)
+			# Animation : complète de près (< 20m), 12 Hz (< 45m), 4 Hz au-delà (gain CPU majeur sur mobile)
 			if show and p._model:
-				p._model.set_anim_rate(0.0 if dcam < ANIM_NEAR else (15.0 if dcam < ANIM_MID else 8.0))
+				p._model.set_anim_rate(0.0 if dcam < ANIM_NEAR else (12.0 if dcam < ANIM_MID else 4.0))
 		for v in traffic:
 			if is_instance_valid(v):
 				var dv := _flat(v.global_position, cp)

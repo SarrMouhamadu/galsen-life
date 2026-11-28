@@ -12,36 +12,37 @@ extends Node
 signal changed
 
 const PATH := "user://graphics.cfg"
+const PROFILE_VERSION := 2 ## incrémenté pour réinitialiser les anciens blocages auto en minimal
 const ORDER := ["minimal", "faible", "moyen", "eleve"]
 const NAMES := {"minimal": "Minimal", "faible": "Faible", "moyen": "Moyen", "eleve": "Élevé"}
 const PROFILES := {
 	"minimal": {
-		"scale": 0.55, "msaa": Viewport.MSAA_DISABLED, "shadows": false, "shadow_dist": 0.0, "shadow_size": 512,
-		"view": 190.0, "peds": 55, "cars": 36, "lamp_lights": 0, "lamp_pools": 6, "rain": 150, "puddles": false,
-		"reflections": false, "lod": 8.0, "char_range": 70.0, "car_range": 150.0, "window_lights": false,
+		"scale": 0.65, "msaa": Viewport.MSAA_DISABLED, "shadows": false, "shadow_dist": 0.0, "shadow_size": 512,
+		"view": 200.0, "peds": 42, "cars": 28, "lamp_lights": 0, "lamp_pools": 6, "rain": 150, "puddles": false,
+		"reflections": false, "lod": 6.0, "char_range": 65.0, "car_range": 145.0, "window_lights": false,
 		"glow": false, "ssao": false, "ssr": false, "vfog": false,
 	},
 	"faible": {
-		"scale": 0.7, "msaa": Viewport.MSAA_DISABLED, "shadows": false, "shadow_dist": 0.0, "shadow_size": 1024,
-		"view": 260.0, "peds": 100, "cars": 64, "lamp_lights": 0, "lamp_pools": 10, "rain": 500, "puddles": false,
-		"reflections": false, "lod": 4.0, "char_range": 95.0, "car_range": 190.0, "window_lights": false,
+		"scale": 0.8, "msaa": Viewport.MSAA_DISABLED, "shadows": true, "shadow_dist": 45.0, "shadow_size": 1024,
+		"view": 280.0, "peds": 60, "cars": 42, "lamp_lights": 0, "lamp_pools": 10, "rain": 500, "puddles": false,
+		"reflections": false, "lod": 3.5, "char_range": 85.0, "car_range": 180.0, "window_lights": false,
 		"glow": false, "ssao": false, "ssr": false, "vfog": false,
 	},
 	"moyen": {
-		"scale": 0.95, "msaa": Viewport.MSAA_2X, "shadows": true, "shadow_dist": 65.0, "shadow_size": 2048,
-		"view": 420.0, "peds": 125, "cars": 82, "lamp_lights": 4, "lamp_pools": 16, "rain": 1400, "puddles": true,
-		"reflections": true, "lod": 2.0, "char_range": 120.0, "car_range": 240.0, "window_lights": true,
+		"scale": 0.92, "msaa": Viewport.MSAA_2X, "shadows": true, "shadow_dist": 75.0, "shadow_size": 2048,
+		"view": 420.0, "peds": 78, "cars": 56, "lamp_lights": 4, "lamp_pools": 16, "rain": 1400, "puddles": true,
+		"reflections": true, "lod": 2.0, "char_range": 105.0, "car_range": 220.0, "window_lights": true,
 		"glow": true, "ssao": true, "ssr": false, "vfog": false,
 	},
 	"eleve": {
 		"scale": 1.0, "msaa": Viewport.MSAA_2X, "shadows": true, "shadow_dist": 110.0, "shadow_size": 4096,
-		"view": 650.0, "peds": 150, "cars": 100, "lamp_lights": 8, "lamp_pools": 24, "rain": 3000, "puddles": true,
-		"reflections": true, "lod": 1.0, "char_range": 150.0, "car_range": 300.0, "window_lights": true,
+		"view": 650.0, "peds": 96, "cars": 72, "lamp_lights": 8, "lamp_pools": 24, "rain": 3000, "puddles": true,
+		"reflections": true, "lod": 1.0, "char_range": 135.0, "car_range": 280.0, "window_lights": true,
 		"glow": true, "ssao": true, "ssr": true, "vfog": true,
 	},
 }
 const SLOW_FPS := 20.0 ## en dessous (moyenne sur FPS_WINDOW secondes, deux fois de suite) : on descend d'un cran
-const FPS_WINDOW := 10.0
+const FPS_WINDOW := 8.0
 
 var profile := "moyen"
 var chosen := false ## le joueur a choisi lui-même : plus d'adaptation automatique
@@ -50,17 +51,24 @@ var watch_fps := false ## activé par la ville une fois la première image affic
 var _fps_t := 0.0
 var _fps_frames := 0
 var _slow := 0
+var _dyn_scale := 1.0 ## échelle dynamique de résolution (0.75..1.0 du profil)
 
 
 func _ready() -> void:
 	profile = device_profile()
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) == OK:
+		var saved_ver: int = int(cfg.get_value("graphics", "version", 0))
 		var p: String = cfg.get_value("graphics", "profile", profile)
-		# Sans clé "auto", le profil enregistré vient du menu pause (choix du joueur)
 		chosen = not cfg.has_section_key("graphics", "auto")
-		if PROFILES.has(p):
+		# Si c'est un ancien blocage automatique (version < PROFILE_VERSION), on repart sur le profil recommandé
+		if not chosen and saved_ver < PROFILE_VERSION:
+			cfg.set_value("graphics", "profile", profile)
+			cfg.set_value("graphics", "version", PROFILE_VERSION)
+			cfg.save(PATH)
+		elif PROFILES.has(p):
 			profile = p if chosen else _lowest(p, profile)
+	_dyn_scale = float(get_value("scale"))
 	# Test : -- --graphics=minimal|faible|moyen|eleve
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--graphics=") and PROFILES.has(a.trim_prefix("--graphics=")):
@@ -171,7 +179,9 @@ func lower(reason: String, forced := false) -> bool:
 	var cfg := ConfigFile.new()
 	cfg.set_value("graphics", "profile", profile)
 	cfg.set_value("graphics", "auto", true)
+	cfg.set_value("graphics", "version", PROFILE_VERSION)
 	cfg.save(PATH)
+	_dyn_scale = float(get_value("scale"))
 	apply_viewport()
 	changed.emit()
 	notice = "Graphismes réglés sur %s (%s). Tu peux les changer dans le menu pause." % [display_name(), reason]
@@ -180,7 +190,7 @@ func lower(reason: String, forced := false) -> bool:
 
 
 func _process(delta: float) -> void:
-	if not watch_fps or chosen or not OS.has_feature("mobile") and not "--slow-test" in OS.get_cmdline_user_args():
+	if not watch_fps or not OS.has_feature("mobile") and not "--slow-test" in OS.get_cmdline_user_args():
 		return
 	_fps_t += delta
 	_fps_frames += 1
@@ -189,6 +199,18 @@ func _process(delta: float) -> void:
 	var fps := _fps_frames / _fps_t
 	_fps_t = 0.0
 	_fps_frames = 0
+	var renderer: String = RenderingServer.get_current_rendering_method()
+	print("[PERF] fps=%.1f profile=%s scale=%.2f renderer=%s" % [fps, profile, _dyn_scale, renderer])
+	# Résolution dynamique douce (0.75..scale du profil) avant de dégrader le profil
+	var base_scale: float = float(get_value("scale"))
+	if fps < 26.0 and _dyn_scale > maxf(0.72, base_scale * 0.78):
+		_dyn_scale = maxf(0.72, _dyn_scale - 0.06)
+		apply_viewport()
+	elif fps > 42.0 and _dyn_scale < base_scale:
+		_dyn_scale = minf(base_scale, _dyn_scale + 0.05)
+		apply_viewport()
+	if chosen:
+		return
 	_slow = _slow + 1 if fps < SLOW_FPS else 0
 	if _slow >= 2:
 		_slow = -1 # une fenêtre de répit après le changement
@@ -206,8 +228,10 @@ func set_profile(p: String) -> void:
 		return
 	profile = p
 	chosen = true
+	_dyn_scale = float(get_value("scale"))
 	var cfg := ConfigFile.new()
 	cfg.set_value("graphics", "profile", p)
+	cfg.set_value("graphics", "version", PROFILE_VERSION)
 	cfg.save(PATH)
 	apply_viewport()
 	changed.emit()
@@ -227,8 +251,8 @@ func apply_viewport() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	var vp := get_viewport()
-	# FSR1 et FXAA ne sont supportés qu'en Forward+ / Mobile (évite les warnings en GL Compatibility iOS)
-	var renderer: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility"))
+	# Utilise la méthode de rendu réellement active (respecte .ios / .mobile)
+	var renderer: String = RenderingServer.get_current_rendering_method()
 	if renderer == "forward_plus":
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 		vp.fsr_sharpness = 0.2
@@ -239,9 +263,10 @@ func apply_viewport() -> void:
 	else:
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-	vp.scaling_3d_scale = get_value("scale")
+	vp.scaling_3d_scale = clampf(_dyn_scale, 0.55, 1.0)
 	vp.msaa_3d = get_value("msaa")
 	vp.mesh_lod_threshold = get_value("lod")
 	RenderingServer.directional_shadow_atlas_set_size(get_value("shadow_size"), true)
-	# Relief des textures de la ville (cartes de normales) : coupé sur le profil Faible
-	RenderingServer.global_shader_parameter_set("city_detail", 0.0 if profile == "faible" else 1.0)
+	# Relief des textures de la ville (cartes de normales) : actif dès Faible en Metal/Mobile, sinon Moyen+
+	var detail := 1.0 if (renderer != "gl_compatibility" or profile != "minimal") else 0.0
+	RenderingServer.global_shader_parameter_set("city_detail", detail)
