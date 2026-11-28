@@ -392,13 +392,23 @@ func _ready() -> void:
 	_setup_3d_studio()
 	_setup_ui()
 
-	# Initialiser depuis GameState et Net ou choix demandé
-	initial_avatar = Net.avatar if Net.avatar != "" else "heros"
-	initial_outfit = GameState.tenue
+	# Initialiser depuis GameState, Net et settings.cfg pour préserver toute personnalisation précédente
+	var saved_cfg := ConfigFile.new()
+	var saved_avatar := ""
+	var saved_tenue := ""
+	var saved_char_id := ""
+	if saved_cfg.load("user://settings.cfg") == OK:
+		saved_avatar = str(saved_cfg.get_value("net", "avatar", ""))
+		saved_tenue = str(saved_cfg.get_value("net", "tenue", ""))
+		saved_char_id = str(saved_cfg.get_value("net", "character_id", ""))
+	initial_avatar = Net.avatar if Net.avatar != "" else (saved_avatar if saved_avatar != "" else "heros")
+	initial_outfit = GameState.tenue if GameState.tenue != "" else saved_tenue
 	current_avatar = initial_avatar
 	current_outfit = initial_outfit
 
 	var start_id: String = requested_character_id
+	if start_id == "" and saved_char_id != "":
+		start_id = saved_char_id
 	if start_id == "":
 		for c in MAIN_CHARACTERS:
 			if c["avatar"] == current_avatar or c["id"] == current_avatar:
@@ -408,6 +418,9 @@ func _ready() -> void:
 		start_id = "heros"
 
 	select_main_character(start_id, false)
+	if initial_outfit != "":
+		current_outfit = initial_outfit
+		_load_character_preview()
 	_switch_category("avatar")
 
 
@@ -421,8 +434,7 @@ func _setup_3d_studio() -> void:
 	_subview = SubViewport.new()
 	_subview.own_world_3d = true
 	_subview.transparent_bg = true
-	_subview.msaa_3d = Viewport.MSAA_4X
-	_subview.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+	_subview.msaa_3d = Viewport.MSAA_2X if OS.has_feature("mobile") else Viewport.MSAA_4X
 	_subview_container.add_child(_subview)
 
 	_world = _subview.world_3d
@@ -514,126 +526,155 @@ func _setup_3d_studio() -> void:
 
 
 func _setup_ui() -> void:
+	var vp_size := get_viewport_rect().size if get_viewport() else Vector2(1280, 720)
+	var margins: Dictionary = GameState.get_safe_margins(get_viewport())
+	var compact: bool = OS.has_feature("mobile") or vp_size.y < 580.0 or vp_size.x < 960.0
+
 	var main_ui := Control.new()
+	main_ui.anchor_left = 0.0
+	main_ui.anchor_top = 0.0
 	main_ui.anchor_right = 1.0
 	main_ui.anchor_bottom = 1.0
+	main_ui.offset_left = float(margins.get("left", 12.0))
+	main_ui.offset_right = -float(margins.get("right", 12.0))
+	main_ui.offset_top = float(margins.get("top", 8.0))
+	main_ui.offset_bottom = -float(margins.get("bottom", 8.0))
 	main_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(main_ui)
 
-	# En-tête du Studio avec titre thématique et barre de sélection des personnages
+	# En-tête du Studio avec titre thématique et barre de sélection des personnages (compact sur mobile)
 	var header := PanelContainer.new()
 	header.anchor_right = 1.0
-	header.custom_minimum_size = Vector2(0, 94)
+	header.custom_minimum_size = Vector2(0, 76 if compact else 92)
 	var h_st := StyleBoxFlat.new()
 	h_st.bg_color = Color(0.06, 0.08, 0.12, 0.92)
 	h_st.border_width_bottom = 2
 	h_st.border_color = Color("ffd166")
-	h_st.content_margin_left = 16
-	h_st.content_margin_right = 16
-	h_st.content_margin_top = 8
-	h_st.content_margin_bottom = 8
+	h_st.content_margin_left = 10 if compact else 16
+	h_st.content_margin_right = 10 if compact else 16
+	h_st.content_margin_top = 6 if compact else 8
+	h_st.content_margin_bottom = 6 if compact else 8
 	header.add_theme_stylebox_override("panel", h_st)
 	main_ui.add_child(header)
 
 	var h_vbox := VBoxContainer.new()
-	h_vbox.add_theme_constant_override("separation", 6)
+	h_vbox.add_theme_constant_override("separation", 4 if compact else 6)
 	header.add_child(h_vbox)
 
 	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 8)
 	h_vbox.add_child(top_row)
 
 	_header_title = Label.new()
-	_header_title.text = "🎨 STUDIO DAKAR — PERSONNAGES PRINCIPAUX"
-	_header_title.add_theme_font_size_override("font_size", 16)
+	_header_title.text = "🎨 STUDIO DAKAR" if compact else "🎨 STUDIO DAKAR — PERSONNAGES PRINCIPAUX"
+	_header_title.add_theme_font_size_override("font_size", 14 if compact else 16)
 	_header_title.add_theme_color_override("font_color", Color("ffd166"))
 	_header_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_header_title.clip_text = true
 	top_row.add_child(_header_title)
 
+	if compact:
+		var info_btn := Button.new()
+		info_btn.text = "ℹ️ Profil"
+		info_btn.custom_minimum_size = Vector2(74, 28)
+		info_btn.add_theme_font_size_override("font_size", 12)
+		info_btn.pressed.connect(func():
+			if _profile_panel:
+				_profile_panel.visible = not _profile_panel.visible
+		)
+		top_row.add_child(info_btn)
+
 	var quick_close := Button.new()
-	quick_close.text = "✕ QUITTER"
-	quick_close.custom_minimum_size = Vector2(90, 28)
+	quick_close.text = "✕" if compact else "✕ QUITTER"
+	quick_close.custom_minimum_size = Vector2(36 if compact else 90, 28)
 	quick_close.add_theme_font_size_override("font_size", 12)
 	quick_close.pressed.connect(_cancel_and_close)
 	top_row.add_child(quick_close)
 
 	# Barre de défilement des 9 Personnages Principaux
 	var hero_scroll := ScrollContainer.new()
-	hero_scroll.custom_minimum_size = Vector2(0, 42)
+	hero_scroll.custom_minimum_size = Vector2(0, 34 if compact else 42)
 	hero_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	hero_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	h_vbox.add_child(hero_scroll)
 
 	_hero_chips_bar = HBoxContainer.new()
-	_hero_chips_bar.add_theme_constant_override("separation", 8)
+	_hero_chips_bar.add_theme_constant_override("separation", 6 if compact else 8)
 	hero_scroll.add_child(_hero_chips_bar)
 
 	for ch in MAIN_CHARACTERS:
 		var btn := Button.new()
 		btn.text = "%s %s" % [ch["icon"], ch["name"]]
-		btn.custom_minimum_size = Vector2(0, 36)
-		btn.add_theme_font_size_override("font_size", 13)
+		btn.custom_minimum_size = Vector2(0, 30 if compact else 36)
+		btn.add_theme_font_size_override("font_size", 12 if compact else 13)
 		var b_st := StyleBoxFlat.new()
 		b_st.bg_color = Color(0.12, 0.16, 0.22, 0.9)
 		b_st.border_color = Color("384556")
 		b_st.set_border_width_all(1)
-		b_st.set_corner_radius_all(18)
-		b_st.content_margin_left = 12
-		b_st.content_margin_right = 12
+		b_st.set_corner_radius_all(15)
+		b_st.content_margin_left = 10
+		b_st.content_margin_right = 10
 		btn.add_theme_stylebox_override("normal", b_st)
 		btn.pressed.connect(select_main_character.bind(ch["id"], true))
 		_hero_chips_bar.add_child(btn)
 
-	# Dossier du personnage sur la gauche (Profile & Stats)
+	# Dossier du personnage sur la gauche (masqué par défaut sur iPhone pour dégager le perso 3D)
 	_setup_profile_panel(main_ui)
+	if compact and _profile_panel:
+		_profile_panel.visible = false
+		_profile_panel.anchor_left = 0.01
+		_profile_panel.anchor_right = 0.50
+		_profile_panel.anchor_top = 0.22
+		_profile_panel.anchor_bottom = 0.84
 
-	# Panneau latéral droit d'édition détaillée
+	# Panneau latéral droit d'édition détaillée (responsive iPhone / iPad / Mac)
 	var side_panel := PanelContainer.new()
-	side_panel.anchor_left = 0.64
-	side_panel.anchor_right = 0.985
-	side_panel.anchor_top = 0.16
-	side_panel.anchor_bottom = 0.96
+	side_panel.anchor_left = 0.53 if compact else 0.64
+	side_panel.anchor_right = 0.995
+	side_panel.anchor_top = 0.22 if compact else 0.16
+	side_panel.anchor_bottom = 0.98
 	var p_st := StyleBoxFlat.new()
 	p_st.bg_color = Color(0.08, 0.10, 0.15, 0.94)
 	p_st.border_color = Color("2f3846")
 	p_st.set_border_width_all(2)
-	p_st.set_corner_radius_all(14)
-	p_st.content_margin_left = 16
-	p_st.content_margin_right = 16
-	p_st.content_margin_top = 14
-	p_st.content_margin_bottom = 14
+	p_st.set_corner_radius_all(12)
+	p_st.content_margin_left = 10 if compact else 16
+	p_st.content_margin_right = 10 if compact else 16
+	p_st.content_margin_top = 8 if compact else 14
+	p_st.content_margin_bottom = 8 if compact else 14
 	side_panel.add_theme_stylebox_override("panel", p_st)
 	main_ui.add_child(side_panel)
 
 	var side_vbox := VBoxContainer.new()
-	side_vbox.add_theme_constant_override("separation", 8)
+	side_vbox.add_theme_constant_override("separation", 6 if compact else 8)
 	side_panel.add_child(side_vbox)
 
 	# Onglets de catégories
 	var cat_scroll := ScrollContainer.new()
-	cat_scroll.custom_minimum_size = Vector2(0, 44)
+	cat_scroll.custom_minimum_size = Vector2(0, 38 if compact else 44)
 	cat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	cat_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	side_vbox.add_child(cat_scroll)
 
 	_category_tabs = HBoxContainer.new()
-	_category_tabs.add_theme_constant_override("separation", 6)
+	_category_tabs.add_theme_constant_override("separation", 5 if compact else 6)
 	cat_scroll.add_child(_category_tabs)
 
 	var categories := [
-		["avatar", "👤 Personnages"],
+		["avatar", "👤 Perso"],
 		["teint", "🏾 Teint"],
 		["coiffure", "✂️ Coiffure"],
 		["couleur", "🎨 Cheveux"],
 		["haut", "👕 Haut"],
 		["bas", "👖 Bas"],
 		["chapeau", "🧢 Chapeau"],
-		["studio", "🎬 Studios & Poses"],
+		["studio", "🎬 Studio"],
 	]
 	for cat in categories:
 		var btn := Button.new()
 		btn.text = cat[1]
-		btn.custom_minimum_size = Vector2(90, 36)
-		btn.add_theme_font_size_override("font_size", 13)
+		btn.custom_minimum_size = Vector2(78 if compact else 90, 32 if compact else 36)
+		btn.add_theme_font_size_override("font_size", 12 if compact else 13)
 		btn.pressed.connect(_switch_category.bind(cat[0]))
 		_category_tabs.add_child(btn)
 
@@ -645,30 +686,30 @@ func _setup_ui() -> void:
 
 	_options_container = VBoxContainer.new()
 	_options_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_options_container.add_theme_constant_override("separation", 8)
+	_options_container.add_theme_constant_override("separation", 6 if compact else 8)
 	_scroll_container.add_child(_options_container)
 
-	# Barre d'actions inférieure
+	# Barre d'actions inférieure (compacte : ne déborde jamais sur iPhone)
 	var act_box := HBoxContainer.new()
-	act_box.add_theme_constant_override("separation", 8)
+	act_box.add_theme_constant_override("separation", 6)
 	side_vbox.add_child(act_box)
 
 	var rand_btn := Button.new()
-	rand_btn.text = "🎲 Aléatoire"
-	rand_btn.custom_minimum_size = Vector2(90, 42)
+	rand_btn.text = "🎲" if compact else "🎲 Aléatoire"
+	rand_btn.custom_minimum_size = Vector2(42 if compact else 90, 38 if compact else 42)
 	rand_btn.pressed.connect(_randomize_look)
 	act_box.add_child(rand_btn)
 
 	var reset_btn := Button.new()
-	reset_btn.text = "🔄 Reset"
-	reset_btn.custom_minimum_size = Vector2(75, 42)
+	reset_btn.text = "🔄" if compact else "🔄 Reset"
+	reset_btn.custom_minimum_size = Vector2(42 if compact else 75, 38 if compact else 42)
 	reset_btn.pressed.connect(_reset_look)
 	act_box.add_child(reset_btn)
 
 	_save_btn = Button.new()
-	_save_btn.text = "💾 VALIDER & COMMENCER LE JEU" if launch_game_on_save else "💾 CHOISIR CE PERSONNAGE"
+	_save_btn.text = ("💾 JOUER" if compact else "💾 VALIDER & COMMENCER LE JEU") if launch_game_on_save else ("💾 VALIDER" if compact else "💾 CHOISIR CE PERSONNAGE")
 	_save_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_save_btn.custom_minimum_size = Vector2(0, 42)
+	_save_btn.custom_minimum_size = Vector2(0, 38 if compact else 42)
 	var s_st := StyleBoxFlat.new()
 	s_st.bg_color = Color("00853f")
 	s_st.set_corner_radius_all(8)
@@ -676,29 +717,32 @@ func _setup_ui() -> void:
 	_save_btn.pressed.connect(_save_and_close)
 	act_box.add_child(_save_btn)
 
-	# Contrôles de caméra orbitale sur la gauche
+	# Contrôles de caméra orbitale en bas à gauche (dans la Safe Area)
 	var cam_ctrls := VBoxContainer.new()
-	cam_ctrls.anchor_left = 0.02
-	cam_ctrls.anchor_top = 0.82
+	cam_ctrls.anchor_left = 0.01
+	cam_ctrls.anchor_top = 0.86 if compact else 0.82
 	cam_ctrls.add_theme_constant_override("separation", 4)
 	main_ui.add_child(cam_ctrls)
 
 	var zoom_box := HBoxContainer.new()
-	zoom_box.add_theme_constant_override("separation", 6)
+	zoom_box.add_theme_constant_override("separation", 4 if compact else 6)
 	cam_ctrls.add_child(zoom_box)
 
 	var btn_face := Button.new()
 	btn_face.text = "🔍 Visage"
+	btn_face.add_theme_font_size_override("font_size", 11 if compact else 13)
 	btn_face.pressed.connect(_set_camera_view.bind(0.85, 1.48))
 	zoom_box.add_child(btn_face)
 
 	var btn_bust := Button.new()
 	btn_bust.text = "👤 Buste"
+	btn_bust.add_theme_font_size_override("font_size", 11 if compact else 13)
 	btn_bust.pressed.connect(_set_camera_view.bind(1.45, 1.15))
 	zoom_box.add_child(btn_bust)
 
 	var btn_body := Button.new()
 	btn_body.text = "🧍 Corps"
+	btn_body.add_theme_font_size_override("font_size", 11 if compact else 13)
 	btn_body.pressed.connect(_set_camera_view.bind(2.4, 0.95))
 	zoom_box.add_child(btn_body)
 
@@ -1290,6 +1334,7 @@ func _save_and_close() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load("user://settings.cfg")
 	cfg.set_value("net", "avatar", current_avatar)
+	cfg.set_value("net", "tenue", current_outfit)
 	cfg.set_value("net", "character_id", current_character_id)
 	cfg.save("user://settings.cfg")
 	GameState.save_game()

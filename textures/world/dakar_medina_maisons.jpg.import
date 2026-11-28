@@ -2,7 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-path="res://.godot/imported/dakar_medina_maisons.jpg-76cfa525c72a9fb4d30d1aa8c89d751b.ctex"
+uid="uid://dgf4p32lxahxl"
+path="res://.godot/imported/dakar_medina_maisons.jpg-593f0c89636c71ba00b4166312d4204e.ctex"
 metadata={
 "vram_texture": false
 }
@@ -10,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://textures/world/dakar_medina_maisons.jpg"
-dest_files=["res://.godot/imported/dakar_medina_maisons.jpg-76cfa525c72a9fb4d30d1aa8c89d751b.ctex"]
+dest_files=["res://.godot/imported/dakar_medina_maisons.jpg-593f0c89636c71ba00b4166312d4204e.ctex"]
 
 [params]
 

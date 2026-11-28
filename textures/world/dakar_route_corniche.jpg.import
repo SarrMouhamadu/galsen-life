@@ -2,7 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-path="res://.godot/imported/dakar_route_corniche.jpg-69aa715f5f2eeef038436dda83f3189d.ctex"
+uid="uid://mdqkx84d74aa"
+path="res://.godot/imported/dakar_route_corniche.jpg-6f78ad370c1b0d82fa9de95d4c2edb90.ctex"
 metadata={
 "vram_texture": false
 }
@@ -10,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://textures/world/dakar_route_corniche.jpg"
-dest_files=["res://.godot/imported/dakar_route_corniche.jpg-69aa715f5f2eeef038436dda83f3189d.ctex"]
+dest_files=["res://.godot/imported/dakar_route_corniche.jpg-6f78ad370c1b0d82fa9de95d4c2edb90.ctex"]
 
 [params]
 

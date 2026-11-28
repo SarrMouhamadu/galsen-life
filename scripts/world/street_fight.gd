@@ -8,18 +8,21 @@ const RANGE := 1.7 ## portée d'un coup de poing
 const CONE := 0.35 ## devant soi (produit scalaire minimal avec la direction du regard)
 const COOLDOWN := 0.42
 const WITNESS_RANGE := 14.0
-const PROVOKE_EVERY := Vector2(180.0, 360.0) ## secondes entre deux provocations (la nuit ; deux fois moins le jour)
+const PROVOKE_EVERY := Vector2(40.0, 85.0) ## secondes entre deux événements de rue vivants (vols, agressions, poursuites)
 const PROVOKE_LINES := ["Yow ! Lan nga may xool ? (qu'est-ce que tu regardes ?)", "Sa yaay ! Kaay fii ! (viens ici !)",
-	"Danga ma xas ? Dinaa la dóor ! (tu me cherches ?)", "Yow, jox ma sa xaalis ! (donne-moi ton argent !)"]
+	"Danga ma xas ? Dinaa la dóor ! (tu me cherches ?)", "Yow, jox ma sa xaalis ! (donne-moi ton argent !)",
+	"Sàcc bi ! Donne ton téléphone tout de suite !"]
 
 var main
 var status := ""
 var _cd := 0.0
 var _heat := 0.0 ## secondes depuis le dernier coup porté (la police n'est appelée qu'une fois par bagarre)
 var _called := false
-var _provoke_t := 240.0
+var _provoke_t := 35.0
 var _hurt_note := 0.0
 var _ko_by := -1 ## en ligne : joueur qui nous a mis KO
+var _ambient_chase_cop = null
+var _ambient_chase_t := 0.0
 
 
 func _ready() -> void:
@@ -113,7 +116,13 @@ func _land(target) -> void:
 			ped.witness()
 	if self_defense:
 		if ko:
-			GameState.notify.emit("Le fakhman est à terre. Légitime défense : la police ne te cherche pas.")
+			if target.get("is_thief") == true:
+				target.is_thief = false
+				GameState.add_money(1000, "Voleur à l'arraché neutralisé")
+				Audio.play_sfx("coin")
+				GameState.notify.emit("🏆 Voleur maîtrisé ! Le passant récupère son sac et te récompense (+1 000 FCFA).")
+			else:
+				GameState.notify.emit("Le fakhman est à terre. Légitime défense : la police ne te cherche pas.")
 		return
 	if not _called and (randf() < 0.5 or _cop_near()):
 		_called = true
@@ -155,25 +164,88 @@ func _on_net_hit(attacker: int, who: String, dmg: int) -> void:
 	hit_player(float(dmg), who)
 
 
-## Le soir surtout, un fakhman vient chercher des histoires
+## Événements de rue dynamiques à Dakar : vols à l'arraché, agressions (fakhman) et poursuites policières ambiantes
 func _provoke(delta: float) -> void:
+	# Fin d'une poursuite policière ambiante (PNJ)
+	if _ambient_chase_t > 0.0:
+		_ambient_chase_t -= delta
+		if _ambient_chase_t <= 0.0 and is_instance_valid(_ambient_chase_cop):
+			if GameState.wanted == 0:
+				_ambient_chase_cop.chasing = false
+				_ambient_chase_cop.ai_enabled = true
+			_ambient_chase_cop = null
+
 	var p = main.player
-	if p.current_vehicle != null or p.riding != null or p.interior_door != Vector3.ZERO or p.frozen:
+	if p.interior_door != Vector3.ZERO or p.frozen:
 		return
 	var h := GameState.game_minutes / 60.0
-	var night := h < 5.0 or h > 21.0
-	_provoke_t -= delta * (1.0 if night else 0.5)
+	var night := h < 5.0 or h > 20.0
+	_provoke_t -= delta * (1.25 if night else 1.0)
 	if _provoke_t > 0.0:
 		return
 	_provoke_t = randf_range(PROVOKE_EVERY.x, PROVOKE_EVERY.y)
+
+	var roll := randf()
+	# 1. Poursuite policière ambiante dans la rue (visible à pied comme en voiture)
+	if roll < 0.35 or p.current_vehicle != null or p.riding != null:
+		_trigger_ambient_police_chase(p.global_position)
+		return
+
+	# 2. Vol à l'arraché (pickpocket) entre deux passants proches
+	if roll < 0.70:
+		var thief = null
+		var victim = null
+		for ped in main.peds:
+			if not ped.visible or ped.knocked or ped.mood != "" or ped.is_vendor:
+				continue
+			var d: float = ped.global_position.distance_to(p.global_position)
+			if d > 5.0 and d < 26.0:
+				if thief == null:
+					thief = ped
+				elif victim == null and ped.global_position.distance_to(thief.global_position) < 12.0:
+					victim = ped
+					break
+		if thief != null:
+			thief.start_theft(victim)
+			Audio.play_sfx("alert", -10.0)
+			GameState.notify.emit("🚨 Vol à l'arraché juste devant toi ! Rattrape le voleur (COUP) pour une récompense (+1 000 FCFA) !")
+			return
+
+	# 3. Agression / racket d'un fakhman
 	for ped in main.peds:
-		if not ped.visible or ped.knocked or ped.mood != "":
+		if not ped.visible or ped.knocked or ped.mood != "" or ped.is_vendor:
 			continue
 		var d: float = ped.global_position.distance_to(p.global_position)
 		if d > 6.0 and d < 22.0:
 			ped.provoke(PROVOKE_LINES.pick_random())
-			GameState.notify.emit("Un fakhman te cherche des histoires ! Défends-toi (F) ou fuis.")
+			GameState.notify.emit("⚠️ Agression ! Un fakhman t'attaque : défends-toi (COUP) ou fuis !")
 			return
+
+
+func _trigger_ambient_police_chase(pp: Vector3) -> void:
+	if GameState.wanted > 0:
+		return
+	var cop = null
+	var suspect = null
+	for v in get_tree().get_nodes_in_group("vehicles"):
+		if not is_instance_valid(v) or v.driver != null or v.passenger != null:
+			continue
+		var d: float = v.global_position.distance_to(pp)
+		if d > 15.0 and d < 120.0:
+			if v.vehicle_type == "police" and cop == null:
+				cop = v
+			elif v.vehicle_type in ["clando", "suv", "jakarta", "grosse_moto"] and suspect == null:
+				suspect = v
+	if cop != null:
+		cop.chasing = true
+		cop.ai_enabled = true
+		cop.set_process(true)
+		cop.speed = maxf(cop.speed, 16.0)
+		if suspect != null:
+			suspect.speed = maxf(suspect.speed, 18.0)
+		_ambient_chase_cop = cop
+		_ambient_chase_t = 18.0
+		GameState.notify.emit("🚨 [Radio Police] Poursuite policière en cours dans le quartier !")
 
 
 ## Test : -- --fight-test (frappe un passant jusqu'au KO, puis reçoit des coups)

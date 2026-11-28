@@ -377,7 +377,7 @@ func _make_street_vendor(i: int) -> Node3D:
 	var along := Vector3(-face.z, 0, face.x)
 	var h := Node3D.new()
 	add_child(h)
-	var clip := "idle"
+	var clip := "talk"
 	match st["type"]:
 		"the":
 			# Assis sur un tabouret à côté du réchaud, il sert le thé
@@ -385,11 +385,13 @@ func _make_street_vendor(i: int) -> Node3D:
 			clip = "sit"
 		"fruits":
 			h.position = st["pos"] - face * 0.55
+			clip = "talk"
 		_:
 			h.position = st["pos"] + along * 0.95
+			clip = "talk"
 	h.rotation.y = atan2(-face.x, -face.z) # regarde vers la rue (le modèle regarde vers -Z)
 	var c = RealCharacter.create(h, VENDOR_MODELS[i % VENDOR_MODELS.size()], 500 + i)
-	c.play_clip(clip, 0.0)
+	c.play_clip(clip, 0.0, randf_range(0.85, 1.15))
 	return h
 
 

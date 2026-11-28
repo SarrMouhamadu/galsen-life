@@ -2,7 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-path="res://.godot/imported/dakar_maisons_rue.jpg-d073de12b792fbf7c0049a010212f147.ctex"
+uid="uid://d04trang70p7g"
+path="res://.godot/imported/dakar_maisons_rue.jpg-fab7dc3ede7b23248fd94489ef27aa93.ctex"
 metadata={
 "vram_texture": false
 }
@@ -10,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://textures/ui/dakar_maisons_rue.jpg"
-dest_files=["res://.godot/imported/dakar_maisons_rue.jpg-d073de12b792fbf7c0049a010212f147.ctex"]
+dest_files=["res://.godot/imported/dakar_maisons_rue.jpg-fab7dc3ede7b23248fd94489ef27aa93.ctex"]
 
 [params]
 

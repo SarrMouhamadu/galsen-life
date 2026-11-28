@@ -361,7 +361,7 @@ func _interact() -> void:
 		return
 	# Si une moto ou une charrette est à portée, monter directement dessus
 	var v = _nearest_vehicle()
-	if v and v.vehicle_type in ["jakarta", "grosse_moto", "charette"]:
+	if v and v.vehicle_type in ["jakarta", "tiak_tiak", "grosse_moto", "charette"]:
 		enter_vehicle(v)
 		return
 	if v:
@@ -374,6 +374,8 @@ func _interact() -> void:
 	if p:
 		if p.get("is_vendor") == true:
 			p.buy(self)
+		elif p.has_method("talk_with_player"):
+			p.talk_with_player(self)
 		else:
 			p.talk()
 
@@ -386,7 +388,7 @@ func get_interaction_hint() -> String:
 		if h != "":
 			return h
 	if riding:
-		return ""
+		return "🗣️ Discuter avec les passagers / Descendre"
 	for pv in providers:
 		var ph: String = pv.get_hint()
 		if ph != "":
@@ -409,7 +411,7 @@ func get_interaction_hint() -> String:
 		if is_public_transport(v) and not can_drive_vehicle(v):
 			return "Monter comme passager : " + v.display_name
 		var stolen: bool = v.ai_enabled or v.route_active or v.vehicle_type in ["police", "army"]
-		if v.vehicle_type in ["jakarta", "grosse_moto"]:
+		if v.vehicle_type in ["jakarta", "tiak_tiak", "grosse_moto"]:
 			return "Monter sur la moto : " + v.display_name
 		elif v.vehicle_type == "charette":
 			return "Monter sur la charrette"

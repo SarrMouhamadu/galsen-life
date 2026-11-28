@@ -304,6 +304,22 @@ func _end_ride() -> void:
 
 ## Le joueur appuie sur ACTION pendant le trajet.
 func ride_interact() -> void:
+	if _ride == null:
+		return
+	if hud == null or not hud.has_method("show_choices"):
+		_request_alight()
+		return
+	var v_name: String = _ride.display_name if _ride.display_name != "" else "Transport"
+	var talk_label := "🗣️ Discuter avec le chauffeur" if _ride_kind == "taxi" else "🗣️ Discuter avec les passagers & l'apprenti"
+	var stop_label := "🛑 Demander le prochain arrêt" if (_ride_kind == "bus" and _ride.route_active) else "🚪 Descendre maintenant"
+	var choices := [
+		[talk_label, func(): _open_passenger_chat()],
+		[stop_label, func(): _request_alight()],
+	]
+	hud.show_choices("À bord — %s" % v_name, choices, func(): pass)
+
+
+func _request_alight() -> void:
 	match _ride_kind:
 		"bus":
 			if _ride != null and _ride.route_active:
@@ -320,6 +336,47 @@ func ride_interact() -> void:
 				_ride.hold = true
 				_ride.route_active = false
 			_alight = true
+
+
+func _open_passenger_chat() -> void:
+	if _ride == null or hud == null:
+		return
+	var who := "Chauffeur de taxi" if _ride_kind == "taxi" else ("Passagers du Car Rapide" if _ride_kind == "car_rapide" else "Passagers du bus")
+	var greet_replies := [
+		"Un passager : « Waalekum salaam ! Nanga def ? C'est calme aujourd'hui à Dakar ! »",
+		"Une maman assise : « Asalaa maalekum sama doom ! Que la journée soit bonne ! »",
+		"L'apprenti : « Salam grand ! Installe-toi bien, on arrive vite à Petersen ! »",
+	]
+	var traffic_replies := [
+		"Un passager : « Avec le SunuBRT et le TER, on gagne beaucoup de temps maintenant ! »",
+		"Le voisin : « Attention aux embouteillages vers Sandaga, mais ce chauffeur connaît les raccourcis ! »",
+		"Un jeune : « Les motos Tiak-Tiak passent partout dans Dakar, incroyable ! »",
+	]
+	var sport_replies := [
+		"Un passager : « Tu as vu les jeunes jouer au foot et au basket à la Place de l'Indépendance ? »",
+		"Un supporter : « À l'Arène nationale et au Stade Iba Mar Diop, la lutte sénégalaise met le feu ! »",
+		"Un jeune : « Allez les Lions ! Ce soir c'est gros match de navétanes ! »",
+	]
+	var tip_replies := [
+		"Un passager : « Astuce : va au Marché Sandaga ou Tilène pour des bons prix et du bon thiéboudienne ! »",
+		"Une passagère : « Si tu veux gagner vite des FCFA, intercepte les voleurs dans la rue ou fais des livraisons ! »",
+		"L'apprenti : « À la Gare de Dakar tu peux prendre le TER jusqu'au Stade Abdoulaye Wade ! »",
+	]
+	var choices := [
+		["👋 Saluer (Asalaa maalekum !)", func():
+			GameState.notify.emit(greet_replies.pick_random())
+			Audio.play_sfx("click", -8.0)],
+		["🚦 Parler du trafic à Dakar", func():
+			GameState.notify.emit(traffic_replies.pick_random())
+			Audio.play_sfx("click", -8.0)],
+		["⚽ Parler de Foot & Lutte (Lamb)", func():
+			GameState.notify.emit(sport_replies.pick_random())
+			Audio.play_sfx("click", -8.0)],
+		["💡 Demander un bon plan du quartier", func():
+			GameState.notify.emit(tip_replies.pick_random())
+			Audio.play_sfx("click", -8.0)],
+	]
+	hud.show_choices("🗣️ Discussion — %s" % who, choices, func(): pass)
 
 
 ## Quitte le véhicule tout de suite (arrestation, évanouissement...).
@@ -634,6 +691,16 @@ func start_taxi_ride_custom(v, target_pos: Vector3, dest_name: String) -> void:
 	var route: PackedVector3Array = city.route(v.global_position, target_pos, true)
 	if route.is_empty() or route.size() < 2:
 		route = PackedVector3Array([v.global_position, target_pos])
+	# Aligne proprement le taxi sur la voie de droite dans le sens du départ (évite les demi-tours sur trottoir)
+	var start_seg := route[1] - route[0]
+	start_seg.y = 0.0
+	if start_seg.length() > 0.3:
+		var dir := start_seg.normalized()
+		var right := Vector3(-dir.z, 0.0, dir.x)
+		var aligned := route[0] + right * 1.55
+		if Vector2(aligned.x - v.global_position.x, aligned.z - v.global_position.z).length() < 18.0:
+			v.global_position = Vector3(aligned.x, v.global_position.y, aligned.z)
+		v.rotation.y = atan2(-dir.x, -dir.z)
 	v.follow_route(route, false)
 	if not v.route_finished.is_connected(_on_taxi_arrived):
 		v.route_finished.connect(_on_taxi_arrived)

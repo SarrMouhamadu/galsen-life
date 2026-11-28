@@ -591,7 +591,11 @@ func apply_save(data: Dictionary) -> void:
 		inventory = {}
 		for k in inv:
 			inventory[k] = int(inv[k])
-	tenue = str(data.get("tenue", "")).left(64)
+	tenue = str(data.get("tenue", "")).left(128)
+	if tenue == "":
+		var scfg := ConfigFile.new()
+		if scfg.load("user://settings.cfg") == OK:
+			tenue = str(scfg.get_value("net", "tenue", "")).left(128)
 	var gr = data.get("garde_robe", {})
 	garde_robe = gr if gr is Dictionary else {}
 	var vh = data.get("vehicles", [])
@@ -648,6 +652,9 @@ func _reset_state() -> void:
 	skills = {}
 	inventory = {}
 	tenue = ""
+	var scfg := ConfigFile.new()
+	if scfg.load("user://settings.cfg") == OK:
+		tenue = str(scfg.get_value("net", "tenue", "")).left(128)
 	garde_robe = {}
 	faction = {}
 	tuto = {}

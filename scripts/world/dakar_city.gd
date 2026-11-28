@@ -100,6 +100,12 @@ func build_data_only() -> void:
 		street_stalls.append({"type": s[2], "pos": Vector3(s[0], float(s[5]) if s.size() > 5 else 0.0, s[1]), "face": Vector3(s[3], 0, s[4])})
 	for s in data["parking"]:
 		parking_spots.append({"type": s["type"], "pos": Vector3(s["pos"][0], 0.2, s["pos"][1]), "yaw": s["yaw"]})
+	for tiak_place in ["Place de l'Indépendance", "Marché Sandaga", "Marché Tilène", "Gare de Dakar"]:
+		if places.has(tiak_place):
+			var tp: Vector3 = places[tiak_place] + Vector3(11.0, 0.0, 12.0)
+			parking_spots.append({"type": "tiak_tiak", "pos": Vector3(tp.x, 0.2, tp.z), "yaw": 0.4})
+			var cp: Vector3 = places[tiak_place] + Vector3(-13.0, 0.0, 14.0)
+			parking_spots.append({"type": "charette", "pos": Vector3(cp.x, 0.2, cp.z), "yaw": -0.3})
 	spawn_point = places.get("Place de l'Indépendance", node_pos[0]) + Vector3(0, 0.5, 0)
 	for required in ["Hôpital Principal", "Commissariat", "Café Touba", "Chez Adja", "Dibiterie", "Restaurant Maïga", "Place de l'Indépendance"]:
 		if not places.has(required):

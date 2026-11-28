@@ -64,6 +64,8 @@ var vendor_item := ""
 var vendor_price := 100
 var vendor_satiety := 15
 var _vendor_shout_t := 0.0
+var _vendor_pitch_cd := 0.0
+var is_thief := false ## voleur à l'arraché en fuite (événement de rue vivant)
 
 var is_crossing := false
 var _cross_phase := 0.0
@@ -222,14 +224,39 @@ func _process(delta: float) -> void:
 					_texting_duration = randf_range(3.5, 6.0)
 					say(PHONE_STATUSES.pick_random())
 
-	# Comportement de vendeur ambulant : crie ses produits
+	# Comportement de vendeur ambulant actif : approche le joueur, gesticule (talk) et prospecte !
 	if is_vendor:
 		_vendor_shout_t -= delta
+		_vendor_pitch_cd = maxf(0.0, _vendor_pitch_cd - delta)
 		if _vendor_shout_t <= 0.0:
-			_vendor_shout_t = randf_range(12.0, 25.0)
+			_vendor_shout_t = randf_range(9.0, 18.0)
 			if VENDOR_ITEMS.has(vendor_type):
 				var shouts: Array = VENDOR_ITEMS[vendor_type]["shouts"]
 				say(shouts.pick_random())
+		if not is_crossing and _panic_t <= 0.0 and GameState.player_ref and is_instance_valid(GameState.player_ref):
+			var p_ref: Node3D = GameState.player_ref
+			if p_ref.visible and p_ref.get("current_vehicle") == null and p_ref.get("riding") == null:
+				var to_player: Vector3 = p_ref.global_position - position
+				to_player.y = 0.0
+				var p_dist := to_player.length()
+				if p_dist < 8.5:
+					var f_dir := Vector2(to_player.x, to_player.z)
+					if f_dir.length() > 0.05:
+						_model.rotation.y = lerp_angle(_model.rotation.y, atan2(-f_dir.x, -f_dir.y), 1.0 - exp(-9.0 * delta))
+					if p_dist > 2.2:
+						# Le vendeur vient activement à la rencontre du client
+						var step_v := minf(p_dist - 2.0, _speed * 1.35 * delta)
+						position += to_player.normalized() * step_v
+						_model.locomote(_speed * 1.35)
+					else:
+						# Face au client : gesticule et présente ses produits avec énergie
+						if _act_t <= 0.0:
+							_model.play_clip("talk", 0.2, 1.15)
+						if _vendor_pitch_cd <= 0.0 and VENDOR_ITEMS.has(vendor_type):
+							_vendor_pitch_cd = 10.0
+							var shouts: Array = VENDOR_ITEMS[vendor_type]["shouts"]
+							say("Hé grand, approche ! " + shouts.pick_random())
+					return
 
 	# Comportement de traversant : marche à travers la rue
 	if is_crossing:
@@ -442,6 +469,45 @@ func _crossing_blocked() -> bool:
 
 func talk() -> void:
 	say(PHRASES.pick_random())
+	if _model and _model.has_method("play_clip"):
+		_model.play_clip("talk", 0.2)
+		_act_t = 1.6
+
+
+## Discussion interactive à choix avec un passant / passager dans la rue
+func talk_with_player(p_player) -> void:
+	if knocked or mood == "fight" or mood == "flee":
+		return
+	if p_player and is_instance_valid(p_player):
+		var d: Vector3 = p_player.global_position - global_position
+		d.y = 0.0
+		if d.length() > 0.1:
+			rotation.y = atan2(-d.x, -d.z)
+	if _model and _model.has_method("play_clip"):
+		_model.play_clip("talk", 0.2)
+		_act_t = 2.5
+	var hud = get_tree().current_scene.get("hud") if get_tree() and get_tree().current_scene else null
+	if hud == null or not hud.has_method("show_choices"):
+		talk()
+		return
+	var greet := ["« Waalekum salaam ! Maa ngi fi rekk, alhamdoulillah ! »", "« Nanga def ? Teranga bu baax ci Dakar ! »", "« Salam grand ! Ça fait plaisir de te croiser ! »"]
+	var info := ["« Autour de la Place de l'Indépendance, les jeunes font du foot, du basket, du skate et de la lutte ! »", "« Si tu veux te déplacer vite, hèle un Car Rapide, un Bus Tata, le BRT ou appelle un Taxi ! »", "« Au Marché Sandaga et Tilène, tu trouves tout : fruits, habits et bon thiéboudienne ! »"]
+	var sport := ["« Les Lions de la Teranga et nos champions de lutte font la fierté du Sénégal ! »", "« Va voir le mbappat au Stade Iba Mar Diop, l'ambiance est incroyable ! »", "« Les jeunes du quartier jouent non-stop aux navétanes ! »"]
+	var choices := [
+		["👋 Saluer (Nanga def ?)", func():
+			var msg: String = greet.pick_random()
+			say(msg)
+			GameState.notify.emit("Passant : " + msg)],
+		["📍 Demander des infos sur Dakar", func():
+			var msg: String = info.pick_random()
+			say(msg)
+			GameState.notify.emit("Passant : " + msg)],
+		["⚽ Parler de Foot & Lutte", func():
+			var msg: String = sport.pick_random()
+			say(msg)
+			GameState.notify.emit("Passant : " + msg)],
+	]
+	hud.show_choices("🗣️ Discussion avec un passant", choices, func(): pass)
 
 
 func say(text: String) -> void:
@@ -514,8 +580,20 @@ func take_hit(from: Vector3, dmg: float) -> bool:
 func provoke(text: String) -> void:
 	mood = "fight"
 	started = true
+	is_thief = false
 	_mood_t = 40.0
 	say(text)
+
+
+## Événement de rue : vol à l'arraché (le voleur fuit, le joueur peut l'intercepter pour une récompense)
+func start_theft(victim = null) -> void:
+	is_thief = true
+	started = true
+	mood = "flee"
+	_mood_t = 35.0
+	say("Haha ! Attrape-moi si tu peux !")
+	if victim != null and is_instance_valid(victim) and victim.has_method("say"):
+		victim.say("🚨 Au voleur ! Sama sac ! Sàcc bi !")
 
 
 ## Témoin d'une bagarre : certains s'éloignent en criant

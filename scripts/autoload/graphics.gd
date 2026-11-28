@@ -17,26 +17,26 @@ const NAMES := {"minimal": "Minimal", "faible": "Faible", "moyen": "Moyen", "ele
 const PROFILES := {
 	"minimal": {
 		"scale": 0.55, "msaa": Viewport.MSAA_DISABLED, "shadows": false, "shadow_dist": 0.0, "shadow_size": 512,
-		"view": 190.0, "peds": 24, "cars": 22, "lamp_lights": 0, "lamp_pools": 6, "rain": 150, "puddles": false,
-		"reflections": false, "lod": 8.0, "char_range": 50.0, "car_range": 140.0, "window_lights": false,
+		"view": 190.0, "peds": 55, "cars": 36, "lamp_lights": 0, "lamp_pools": 6, "rain": 150, "puddles": false,
+		"reflections": false, "lod": 8.0, "char_range": 70.0, "car_range": 150.0, "window_lights": false,
 		"glow": false, "ssao": false, "ssr": false, "vfog": false,
 	},
 	"faible": {
 		"scale": 0.7, "msaa": Viewport.MSAA_DISABLED, "shadows": false, "shadow_dist": 0.0, "shadow_size": 1024,
-		"view": 260.0, "peds": 38, "cars": 34, "lamp_lights": 0, "lamp_pools": 10, "rain": 500, "puddles": false,
-		"reflections": false, "lod": 4.0, "char_range": 75.0, "car_range": 180.0, "window_lights": false,
+		"view": 260.0, "peds": 100, "cars": 64, "lamp_lights": 0, "lamp_pools": 10, "rain": 500, "puddles": false,
+		"reflections": false, "lod": 4.0, "char_range": 95.0, "car_range": 190.0, "window_lights": false,
 		"glow": false, "ssao": false, "ssr": false, "vfog": false,
 	},
 	"moyen": {
 		"scale": 0.95, "msaa": Viewport.MSAA_2X, "shadows": true, "shadow_dist": 65.0, "shadow_size": 2048,
-		"view": 420.0, "peds": 55, "cars": 46, "lamp_lights": 4, "lamp_pools": 16, "rain": 1400, "puddles": true,
-		"reflections": true, "lod": 2.0, "char_range": 110.0, "car_range": 250.0, "window_lights": true,
+		"view": 420.0, "peds": 125, "cars": 82, "lamp_lights": 4, "lamp_pools": 16, "rain": 1400, "puddles": true,
+		"reflections": true, "lod": 2.0, "char_range": 120.0, "car_range": 240.0, "window_lights": true,
 		"glow": true, "ssao": true, "ssr": false, "vfog": false,
 	},
 	"eleve": {
 		"scale": 1.0, "msaa": Viewport.MSAA_2X, "shadows": true, "shadow_dist": 110.0, "shadow_size": 4096,
-		"view": 650.0, "peds": 85, "cars": 58, "lamp_lights": 8, "lamp_pools": 24, "rain": 3000, "puddles": true,
-		"reflections": true, "lod": 1.0, "char_range": 150.0, "car_range": 320.0, "window_lights": true,
+		"view": 650.0, "peds": 150, "cars": 100, "lamp_lights": 8, "lamp_pools": 24, "rain": 3000, "puddles": true,
+		"reflections": true, "lod": 1.0, "char_range": 150.0, "car_range": 300.0, "window_lights": true,
 		"glow": true, "ssao": true, "ssr": true, "vfog": true,
 	},
 }

@@ -16,16 +16,27 @@ const COLORS := {
 	"vert": ["Vert Lions", Color("00853f"), 3500],
 	"jaune": ["Jaune Lions", Color("fdef42"), 3500],
 	"rouge": ["Rouge Lions", Color("e31b23"), 3500],
-	"bazin_or": ["Bazin doré", Color("c9a227"), 8000],
+	"bazin_or": ["Bazin doré Royal", Color("c9a227"), 8000],
+	"bazin_bleu": ["Bazin Bleu Nuit", Color("16326b"), 7500],
+	"bazin_blanc": ["Bazin Blanc Vendredi", Color("f8fafc"), 7000],
+	"wax_soleil": ["Wax Soleil Dakar", Color("f77f00"), 5500],
+	"terracotta": ["Terre de Gorée", Color("b55239"), 4000],
+	"emeraude": ["Émeraude Teranga", Color("136f63"), 4500],
+	"violet_royal": ["Violet Royal", Color("5a189a"), 5000],
 }
 ## id → [nom, forme, couleur, prix]
 const HATS := {
 	"casquette_noire": ["Casquette noire", "casquette", Color("1c1c1e"), 1500],
-	"casquette_verte": ["Casquette verte", "casquette", Color("00853f"), 1500],
+	"casquette_blanche": ["Casquette blanche", "casquette", Color("f8fafc"), 1500],
+	"casquette_verte": ["Casquette Lions Verte", "casquette", Color("00853f"), 1800],
 	"casquette_rouge": ["Casquette rouge", "casquette", Color("e31b23"), 1500],
+	"casquette_or": ["Casquette Or Dakar", "casquette", Color("c9a227"), 2200],
 	"kufi_blanc": ["Kufi blanc", "kufi", Color("f4f1ea"), 1000],
-	"kufi_bazin": ["Kufi bazin", "kufi", Color("c9a227"), 3000],
+	"kufi_noir": ["Kufi noir", "kufi", Color("1c1c1e"), 1200],
+	"kufi_bleu": ["Kufi bleu nuit", "kufi", Color("1d2b53"), 1500],
+	"kufi_bazin": ["Kufi bazin or", "kufi", Color("c9a227"), 3000],
 	"chapeau_paille": ["Chapeau de paille", "paille", Color("d9b46a"), 2500],
+	"chapeau_peul": ["Chapeau traditionnel Peul", "paille", Color("b07d3c"), 3500],
 }
 ## Coiffeur : id → [nom, coiffure MakeHuman (characters/hair/<homme|femme>_<fichier>.glb, "" = rasé), prix]
 const HAIRS := {
@@ -46,6 +57,8 @@ const HAIR_COLORS := {
 	"brun": ["Brun", Color(0.62, 0.45, 0.34), 1000],
 	"henne": ["Henné", Color(1.5, 0.62, 0.4), 2000],
 	"blond": ["Blond décoloré", Color(2.4, 1.95, 1.2), 2500],
+	"gris": ["Poivre & Sel (Doyen)", Color(0.85, 0.85, 0.88), 1500],
+	"cuivre": ["Cuivré doré", Color(1.7, 0.95, 0.35), 2200],
 }
 ## Teints de peau réalistes : id → [nom, teinte_peau, prix]
 const SKIN_TONES := {

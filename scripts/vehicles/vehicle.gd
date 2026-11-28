@@ -9,6 +9,7 @@ const TYPES := {
 	"coach": {"name": "Car interurbain", "size": Vector3(2.55, 3.3, 12.0), "speed": 21.0, "accel": 4.0, "steer": 1.15, "cam": 15.0},
 	"car_rapide": {"name": "Car rapide", "size": Vector3(2.5, 2.9, 6.2), "speed": 19.0, "accel": 5.5, "steer": 1.6, "cam": 10.0},
 	"jakarta": {"name": "Maxi-Scooter T-MAX de Luxe", "size": Vector3(0.75, 1.15, 2.0), "speed": 32.0, "accel": 16.0, "steer": 2.9, "cam": 5.5},
+	"tiak_tiak": {"name": "Moto Tiak-Tiak (Livreur)", "size": Vector3(0.75, 1.25, 2.05), "speed": 30.0, "accel": 17.0, "steer": 3.0, "cam": 5.5},
 	"grosse_moto": {"name": "Superbike de Luxe (1000cc V4)", "size": Vector3(0.85, 1.25, 2.2), "speed": 42.0, "accel": 22.0, "steer": 3.2, "cam": 5.8},
 	"clando": {"name": "Berline VIP de Luxe", "size": Vector3(2.0, 1.4, 4.5), "speed": 32.0, "accel": 15.0, "steer": 2.4, "cam": 7.5},
 	"suv": {"name": "SUV de Luxe (Range Rover / V8)", "size": Vector3(2.3, 1.7, 4.7), "speed": 31.0, "accel": 14.0, "steer": 2.2, "cam": 8.0},
@@ -22,7 +23,7 @@ const TYPES := {
 }
 const FUEL_PER_M := 100.0 / 15000.0 ## % de réservoir par mètre parcouru
 const RADIO_TYPES := ["taxi", "car_rapide", "clando", "police", "bus", "coach", "ndiaga", "brt", "tata", "suv"]
-const ENGINE_PITCH := {"army": 0.6, "taxi": 0.78, "car_rapide": 0.55, "jakarta": 1.05, "grosse_moto": 0.85, "clando": 0.78, "suv": 0.65, "police": 0.8, "bus": 0.42, "coach": 0.42, "ndiaga": 0.5, "brt": 0.35, "tata": 0.46, "charette": 0.0}
+const ENGINE_PITCH := {"army": 0.6, "taxi": 0.78, "car_rapide": 0.55, "jakarta": 1.05, "tiak_tiak": 1.16, "grosse_moto": 0.85, "clando": 0.78, "suv": 0.65, "police": 0.8, "bus": 0.42, "coach": 0.42, "ndiaga": 0.5, "brt": 0.35, "tata": 0.46, "charette": 0.0}
 ## Les grands véhicules évitent les ruelles trop étroites.
 const MIN_ROAD := {"bus": 8.0, "coach": 8.0, "car_rapide": 6.0, "ndiaga": 6.0, "brt": 9.0, "tata": 7.0}
 ## Vrais modèles 3D : packs CC0 de Quaternius (tools/convert_vehicles.py) et modèles Sketchfab « sf_* »
@@ -41,6 +42,7 @@ const MODELS := {
 	"van": [["van"], {"Red": Color("c1121f")}],
 	"ndiaga": [["sf_ndiaga"], {}],
 	"jakarta": [["sf_dt125"], {"plastico naranja": Color("0e1116"), "calcas": Color("d4af37"), "aluminio": Color("e2e8f0"), "ALUMINIO NEGRO": Color("14161a"), "COBRE": Color("e5a93c"), "plastico mate": Color("121316")}],
+	"tiak_tiak": [["sf_dt125"], {"plastico naranja": Color("dc2626"), "calcas": Color("facc15"), "aluminio": Color("e2e8f0"), "ALUMINIO NEGRO": Color("18181b"), "COBRE": Color("f97316"), "plastico mate": Color("1f2937")}],
 	"grosse_moto": [["sf_dt125"], {"plastico naranja": Color("800010"), "calcas": Color("e63946"), "aluminio": Color("f0f2f5"), "ALUMINIO NEGRO": Color("08080a"), "COBRE": Color("ffb703")}],
 }
 ## Matériau de carrosserie de chaque modèle (repeint au garage, couleur des clandos)
@@ -108,6 +110,7 @@ static var _mat_cache := {}
 var _rider: Node3D
 var _horse_node: Node3D
 var _horse_head: Node3D
+var _horse_tail: Node3D
 var _horse_legs: Array = []
 var _charette_trot_t := 0.0
 var _trot_sfx_timer := 0.0
@@ -252,7 +255,7 @@ func _build_real_model() -> void:
 	if _model_file == "sf_bmw2002":
 		inst.rotation.y = PI
 	var sketchfab := _model_file.begins_with("sf_")
-	var colors: Dictionary = MODELS[vehicle_type][1].duplicate() if (not sketchfab or vehicle_type in ["grosse_moto", "jakarta"]) else {}
+	var colors: Dictionary = MODELS[vehicle_type][1].duplicate() if (not sketchfab or vehicle_type in ["grosse_moto", "jakarta", "tiak_tiak"]) else {}
 	if (vehicle_type in ["clando", "suv"]) and BODY.has(_model_file):
 		var base_col: Color = CLANDO_COLORS[get_instance_id() % CLANDO_COLORS.size()]
 		colors[BODY[_model_file]] = base_col
@@ -261,8 +264,8 @@ func _build_real_model() -> void:
 	_recolor_model(colors)
 	if vehicle_type == "grosse_moto":
 		inst.scale = Vector3(1.18, 1.15, 1.15)
-	elif vehicle_type == "jakarta":
-		inst.scale = Vector3(1.08, 1.05, 1.05)
+	elif vehicle_type in ["jakarta", "tiak_tiak"]:
+		inst.scale = Vector3(1.06, 1.04, 1.04)
 	# Roues : elles tournent autour de leur axe (X)
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		if "wheel" in String(mi.name).to_lower():
@@ -286,8 +289,10 @@ func _build_real_model() -> void:
 			top = maxf(top, (mi.transform * mi.get_aabb()).end.y)
 		for sx in [-1, 1]:
 			_lights.append(Mk.box(self, Vector3(0.42, 0.13, 0.24), Vector3(sx * 0.23, top + 0.05, 0.25), Color("5a1a22")))
-	if vehicle_type in ["jakarta", "grosse_moto"]:
+	if vehicle_type in ["jakarta", "tiak_tiak", "grosse_moto"]:
 		_add_rider()
+		if vehicle_type == "tiak_tiak":
+			_add_tiak_tiak_box()
 		# Phare avant LED
 		if vehicle_type == "grosse_moto":
 			for sx in [-0.11, 0.11]:
@@ -295,6 +300,36 @@ func _build_real_model() -> void:
 		else:
 			for sx in [-0.08, 0.08]:
 				Mk.box(self, Vector3(0.07, 0.07, 0.04), Vector3(sx, 1.02, -0.88), Color("f0f8ff"), false, Mk.mat(Color("f0f8ff"), 2.4))
+	elif vehicle_type in ["car_rapide", "ndiaga"]:
+		_add_car_rapide_crew()
+
+
+## Apprenti permanent à l'arrière du Car Rapide / Ndiaga + passagers visibles à l'intérieur
+func _add_car_rapide_crew() -> void:
+	var RealChar = load("res://scripts/util/real_character.gd")
+	var parent: Node3D = get_node_or_null("Modele")
+	if parent == null:
+		parent = self
+	# 1. Apprenti sur le marchepied arrière (toujours présent, appelle les clients)
+	var apprenti = RealChar.create(parent, "homme_afro", 17 + (get_instance_id() % 11))
+	apprenti.name = "ApprentiCarRapide"
+	apprenti.position = Vector3(0.42, 0.36, size.z * 0.48)
+	apprenti.rotation.y = PI * 0.78
+	apprenti.scale = Vector3.ONE * 0.92
+	apprenti.play_clip("talk", 0.0, 1.1)
+	# 2. Passagers assis sur les bancs intérieurs (visibles aux fenêtres)
+	var pax_models := ["femme_robe", "homme_tunique", "femme_jupe"]
+	var pax_offsets := [
+		Vector3(-0.62, 0.62, -0.4),
+		Vector3(0.62, 0.62, 0.2),
+		Vector3(-0.62, 0.62, 0.9),
+	]
+	for k in pax_offsets.size():
+		var pax = RealChar.create(parent, pax_models[k], 40 + k + (get_instance_id() % 7))
+		pax.position = pax_offsets[k]
+		pax.rotation.y = PI * 0.5 if pax_offsets[k].x < 0.0 else -PI * 0.5
+		pax.scale = Vector3.ONE * 0.88
+		pax.play_clip("sit", 0.0)
 
 
 ## Conducteur de la moto (visible quand elle roule dans le trafic ou que le joueur la conduit)
@@ -304,6 +339,34 @@ func _add_rider() -> void:
 	_rider.play_clip("drive", 0.0)
 	_rider.scale = Vector3.ONE * (1.02 if vehicle_type == "grosse_moto" else 0.95)
 	_rider.visible = false
+	if vehicle_type == "tiak_tiak":
+		# Gilet haute visibilité jaune fluo de livreur Tiak-Tiak + casque
+		Mk.box(_rider, Vector3(0.42, 0.44, 0.28), Vector3(0, 1.18, 0.0), Color("eab308"), false)
+		Mk.box(_rider, Vector3(0.43, 0.06, 0.29), Vector3(0, 1.12, 0.0), Color("f8fafc"), false)
+		Mk.box(_rider, Vector3(0.43, 0.06, 0.29), Vector3(0, 1.26, 0.0), Color("f8fafc"), false)
+
+
+## Caisson / sac isotherme de livraison Tiak-Tiak sur le porte-bagages arrière
+func _add_tiak_tiak_box() -> void:
+	var box_colors := [Color("f97316"), Color("eab308"), Color("dc2626"), Color("16a34a")]
+	var col: Color = box_colors[get_instance_id() % box_colors.size()]
+	var rack := Node3D.new()
+	rack.name = "TiakTiakBox"
+	add_child(rack)
+	# Porte-bagages métallique arrière
+	Mk.box(rack, Vector3(0.48, 0.04, 0.48), Vector3(0, 0.88, 0.86), Color("334155"), false)
+	# Grand sac / caisson isotherme de livraison
+	Mk.box(rack, Vector3(0.54, 0.54, 0.52), Vector3(0, 1.17, 0.88), col, false)
+	# Couvercle noir & bandes réfléchissantes blanches
+	Mk.box(rack, Vector3(0.56, 0.06, 0.54), Vector3(0, 1.45, 0.88), Color("18181b"), false)
+	Mk.box(rack, Vector3(0.56, 0.05, 0.54), Vector3(0, 1.04, 0.88), Color("f8fafc"), false)
+	# Inscription "TIAK-TIAK" à l'arrière et sur les deux flancs
+	var back_lbl := Mk.label(rack, "TIAK-TIAK", Vector3(0, 1.22, 1.155), 24, Color.WHITE, false)
+	back_lbl.outline_size = 4
+	for sx in [-1.0, 1.0]:
+		var side_lbl := Mk.label(rack, "TIAK-TIAK", Vector3(sx * 0.285, 1.22, 0.88), 22, Color.WHITE, false)
+		side_lbl.rotation.y = sx * PI * 0.5
+		side_lbl.outline_size = 4
 
 
 ## Ndiaga Ndiaye : galerie sur le toit, chargée de sacs, de bidons et d'une valise ficelés
@@ -456,15 +519,17 @@ func _build_model() -> void:
 				side_l.rotation.y = -PI / 2.0
 				var side_r := Mk.label(self, "Touba — Dakar", Vector3(s.x / 2.0 + 0.02, 0.4 + s.y * 0.25, 0), 48, Color("c1121f"), false)
 				side_r.rotation.y = PI / 2.0
-		"jakarta":
-			# Maxi-Scooter T-MAX de Luxe : carénage profilé sport, bulle teintée, double optique et selle confort
-			Mk.box(self, Vector3(0.48, 0.48, 1.6), Vector3(0, 0.62, 0), Color("121316"))
-			Mk.box(self, Vector3(0.42, 0.28, 0.8), Vector3(0, 0.85, -0.3), Color("0e1116")) # Carénage avant noir mat
-			Mk.box(self, Vector3(0.36, 0.2, 0.35), Vector3(0, 1.05, -0.4), Color("050508")) # Bulle fumée sport
-			Mk.box(self, Vector3(0.44, 0.18, 0.75), Vector3(0, 0.88, 0.3), Color("1a1a1e")) # Selle confort cuir
-			Mk.box(self, Vector3(0.72, 0.06, 0.06), Vector3(0, 1.15, -0.55), Color("222226")) # Guidon sport
-			Mk.cyl(self, 0.05, 0.04, 0.65, Vector3(0.24, 0.46, 0.45), Color("2b2d30"), false, 8) # Échappement sport
+		"jakarta", "tiak_tiak":
+			# Moto Jakarta / Tiak-Tiak
+			Mk.box(self, Vector3(0.48, 0.48, 1.6), Vector3(0, 0.62, 0), Color("dc2626") if vehicle_type == "tiak_tiak" else Color("121316"))
+			Mk.box(self, Vector3(0.42, 0.28, 0.8), Vector3(0, 0.85, -0.3), Color("b91c1c") if vehicle_type == "tiak_tiak" else Color("0e1116"))
+			Mk.box(self, Vector3(0.36, 0.2, 0.35), Vector3(0, 1.05, -0.4), Color("050508"))
+			Mk.box(self, Vector3(0.44, 0.18, 0.75), Vector3(0, 0.88, 0.3), Color("1a1a1e"))
+			Mk.box(self, Vector3(0.72, 0.06, 0.06), Vector3(0, 1.15, -0.55), Color("222226"))
+			Mk.cyl(self, 0.05, 0.04, 0.65, Vector3(0.24, 0.46, 0.45), Color("2b2d30"), false, 8)
 			_add_rider()
+			if vehicle_type == "tiak_tiak":
+				_add_tiak_tiak_box()
 		"grosse_moto":
 			# Superbike V4 de Luxe (1000cc) : carénage profilé course, réservoir musclé, double sortie titane
 			Mk.box(self, Vector3(0.5, 0.52, 1.8), Vector3(0, 0.65, 0), Color("0a0a0c"))
@@ -509,7 +574,7 @@ func _build_model() -> void:
 	if vehicle_type in ["car_rapide", "clando", "suv", "police", "army", "van"]:
 		for sx in [-1, 1]:
 			Mk.box(self, Vector3(0.3, 0.15, 0.05), Vector3(sx * (s.x / 2.0 - 0.3), 0.75, -s.z / 2.0 - 0.01), Color("f0f8ff"), false, Mk.mat(Color("f0f8ff"), 2.2))
-	elif vehicle_type == "jakarta":
+	elif vehicle_type in ["jakarta", "tiak_tiak"]:
 		for sx in [-0.08, 0.08]:
 			Mk.box(self, Vector3(0.09, 0.08, 0.05), Vector3(sx, 1.0, -0.82), Color("f0f8ff"), false, Mk.mat(Color("f0f8ff"), 2.4))
 	elif vehicle_type == "grosse_moto":
@@ -517,7 +582,7 @@ func _build_model() -> void:
 			Mk.box(self, Vector3(0.1, 0.09, 0.05), Vector3(sx, 1.05, -s.z / 2.0 - 0.01), Color("ffffff"), false, Mk.mat(Color("ffffff"), 2.8))
 	# Roues
 	var wheel_pos: Array = []
-	if vehicle_type in ["jakarta", "grosse_moto"]:
+	if vehicle_type in ["jakarta", "tiak_tiak", "grosse_moto"]:
 		_wheel_r = 0.38 if vehicle_type == "grosse_moto" else 0.35
 		wheel_pos = [Vector3(0, _wheel_r, -0.75 if vehicle_type == "grosse_moto" else -0.7), Vector3(0, _wheel_r, 0.75 if vehicle_type == "grosse_moto" else 0.7)]
 	elif vehicle_type in ["bus", "coach"]:
@@ -540,13 +605,15 @@ func _build_model() -> void:
 				wheel_pos.append(Vector3(sx * s.x / 2.0, 0.35, sz * (s.z / 2.0 - 0.8)))
 	for wp in wheel_pos:
 		if vehicle_type == "charette":
-			var w := Mk.cyl(self, _wheel_r, _wheel_r, 0.08, wp, Color("2b2b2b"), false, 18)
+			# Roue de charrette dakaroise : vrai pneu caoutchouc épais, jante métallique colorée et rayons
+			var w := Mk.cyl(self, _wheel_r, _wheel_r, 0.16, wp, Color("1a1c20"), false, 18)
 			w.rotation.z = PI / 2.0
-			Mk.cyl(w, _wheel_r * 0.94, _wheel_r * 0.94, 0.1, Vector3.ZERO, Color("7c5335"), false, 18)
-			Mk.cyl(w, 0.14, 0.14, 0.2, Vector3.ZERO, Color("4a3525"), false, 10)
-			for spk in 4:
-				var spk_mesh := Mk.box(w, Vector3(_wheel_r * 1.8, 0.04, 0.04), Vector3.ZERO, Color("8d6748"))
-				spk_mesh.rotation.y = float(spk) * (PI / 4.0)
+			var rim_col: Color = [Color("eab308"), Color("2563eb"), Color("dc2626"), Color("16a34a")][get_instance_id() % 4]
+			Mk.cyl(w, _wheel_r * 0.68, _wheel_r * 0.68, 0.17, Vector3.ZERO, rim_col, false, 16)
+			Mk.cyl(w, 0.14, 0.14, 0.22, Vector3.ZERO, Color("cbd5e1"), false, 10)
+			for spk in 5:
+				var spk_mesh := Mk.box(w, Vector3(_wheel_r * 1.25, 0.18, 0.035), Vector3.ZERO, Color("334155"), false)
+				spk_mesh.rotation.y = float(spk) * (PI / 5.0)
 			_wheels.append(w)
 		else:
 			var w := Mk.cyl(self, _wheel_r, _wheel_r, 0.28, wp, Color("111111"), false, 14)
@@ -628,149 +695,292 @@ func _build_brt(s: Vector3) -> void:
 
 
 ## Charrette sénégalaise traditionnelle : plateau en planches de bois, brancards,
-## cheval harnaché avec licol, rênes et gris-gris, mené par le charretier.
+## Charrette traditionnelle sénégalaise réaliste :
+## plateau bois & ridelles peintes, chargement (sacs de riz, bidons jaunes, fruits),
+## cheval anatomique (formes arrondies, robe variée, œillères, harnais cuir, gris-gris) et charretier.
 func _build_charette(s: Vector3) -> void:
+	var sd := get_instance_id()
 	var wood := Color("7c5335")
-	var dark_wood := Color("523621")
-	var plank_wood := Color("8d633f")
-	var iron := Color("2b2b2b")
-	var horse_col := Color("5a3825")
-	var horse_dark := Color("1f130b")
+	var dark_wood := Color("4e321e")
+	var plank_wood := Color("946842")
+	var iron := Color("26292e")
+	var trim_cols := [Color("2563eb"), Color("dc2626"), Color("16a34a"), Color("eab308")]
+	var trim_col: Color = trim_cols[sd % trim_cols.size()]
 
-	var bed_z := 0.6
+	# Robes de chevaux sénégalais variées : bai, alezan, gris/blanc, noir ébène
+	var coats := [
+		[Color("6b3e26"), Color("22140c")],
+		[Color("9a5b2e"), Color("3a1f10")],
+		[Color("d9d2c5"), Color("78716c")],
+		[Color("2a221d"), Color("110d0b")],
+	]
+	var coat: Array = coats[sd % coats.size()]
+	var horse_col: Color = coat[0]
+	var horse_dark: Color = coat[1]
+	var horse_mat := StandardMaterial3D.new()
+	horse_mat.albedo_color = horse_col
+	horse_mat.roughness = 0.62
+	var dark_mat := StandardMaterial3D.new()
+	dark_mat.albedo_color = horse_dark
+	dark_mat.roughness = 0.75
+
+	var bed_z := 0.62
 	var bed_w := s.x
-	var bed_l := 2.2
-	var bed_y := 0.65
+	var bed_l := 2.25
+	var bed_y := 0.68
 
-	Mk.box(self, Vector3(bed_w * 0.9, 0.08, bed_l), Vector3(0, bed_y - 0.06, bed_z), iron)
-	var axle := Mk.cyl(self, 0.05, 0.05, bed_w + 0.35, Vector3(0, 0.58, bed_z), iron, false, 8)
+	# Châssis métallique + essieu + ressorts à lames
+	Mk.box(self, Vector3(bed_w * 0.92, 0.08, bed_l), Vector3(0, bed_y - 0.06, bed_z), iron)
+	var axle := Mk.cyl(self, 0.055, 0.055, bed_w + 0.36, Vector3(0, 0.58, bed_z), iron, false, 10)
 	axle.rotation.z = PI / 2.0
+	for side in [-1, 1]:
+		Mk.box(self, Vector3(0.06, 0.05, 0.72), Vector3(float(side) * (bed_w * 0.42), 0.62, bed_z), iron, false)
 
+	# Plancher en planches de bois patiné
 	for k in 9:
-		var pz := bed_z - bed_l / 2.0 + 0.12 + k * 0.24
+		var pz := bed_z - bed_l / 2.0 + 0.13 + k * 0.245
 		var c: Color = plank_wood if k % 2 == 0 else wood
-		Mk.box(self, Vector3(bed_w * 0.92, 0.04, 0.2), Vector3(0, bed_y, pz), c)
+		Mk.box(self, Vector3(bed_w * 0.94, 0.045, 0.21), Vector3(0, bed_y, pz), c)
 
+	# Ridelles bois + bandeaux peints artisanaux + montants
 	for side in [-1, 1]:
 		var x: float = float(side) * (bed_w / 2.0 - 0.04)
-		Mk.box(self, Vector3(0.05, 0.06, bed_l), Vector3(x, bed_y + 0.32, bed_z), dark_wood)
-		Mk.box(self, Vector3(0.05, 0.06, bed_l), Vector3(x, bed_y + 0.16, bed_z), wood)
+		Mk.box(self, Vector3(0.055, 0.08, bed_l), Vector3(x, bed_y + 0.36, bed_z), trim_col)
+		Mk.box(self, Vector3(0.055, 0.09, bed_l), Vector3(x, bed_y + 0.18, bed_z), wood)
 		for k in 5:
-			var pz := bed_z - bed_l / 2.0 + 0.15 + k * 0.46
-			Mk.box(self, Vector3(0.06, 0.38, 0.06), Vector3(x, bed_y + 0.18, pz), dark_wood)
-	Mk.box(self, Vector3(bed_w * 0.9, 0.28, 0.05), Vector3(0, bed_y + 0.16, bed_z + bed_l / 2.0), dark_wood)
-
-	var bench_z := bed_z - bed_l / 2.0 + 0.2
-	Mk.box(self, Vector3(bed_w * 0.85, 0.28, 0.35), Vector3(0, bed_y + 0.15, bench_z), wood)
-	Mk.box(self, Vector3(bed_w * 0.8, 0.08, 0.32), Vector3(0, bed_y + 0.32, bench_z), Color("c4a482"))
-
+			var pz := bed_z - bed_l / 2.0 + 0.15 + k * 0.48
+			Mk.box(self, Vector3(0.065, 0.42, 0.065), Vector3(x, bed_y + 0.2, pz), dark_wood)
+	# Hayon arrière + inscription sénégalaise
+	Mk.box(self, Vector3(bed_w * 0.94, 0.32, 0.055), Vector3(0, bed_y + 0.18, bed_z + bed_l / 2.0), trim_col)
+	var slogans := ["ALHAMDOULILLAH", "TOUBA DAKAR", "NDANK NDANK", "YALLA BAAX NA"]
+	var back_lbl := Mk.label(self, slogans[sd % slogans.size()], Vector3(0, bed_y + 0.2, bed_z + bed_l / 2.0 + 0.04), 22, Color("fef08a"), false)
+	back_lbl.outline_size = 4
+	# Garde-boue métalliques au-dessus des roues
 	for side in [-1, 1]:
-		var x_horse: float = float(side) * 0.32
-		var shaft := Mk.box(self, Vector3(0.07, 0.07, 2.5), Vector3(x_horse, bed_y + 0.05, -0.65), dark_wood)
-		shaft.rotation.y = float(side) * -0.04
+		Mk.box(self, Vector3(0.2, 0.04, 0.95), Vector3(float(side) * (bed_w / 2.0 + 0.1), bed_y + 0.28, bed_z), iron, false)
 
-	var lantern_pos := Vector3(-bed_w / 2.0 - 0.08, bed_y + 0.35, bench_z)
-	Mk.cyl(self, 0.01, 0.01, 0.16, lantern_pos + Vector3(0, 0.1, 0), iron, false, 4)
-	Mk.cyl(self, 0.06, 0.08, 0.18, lantern_pos, Color("222222"), false, 6)
-	Mk.cyl(self, 0.045, 0.045, 0.12, lantern_pos, Color("ffe066"), false, 6)
-	var l_lamp := OmniLight3D.new()
-	l_lamp.light_color = Color("ffcc66")
-	l_lamp.light_energy = 0.8
-	l_lamp.omni_range = 6.0
-	l_lamp.position = lantern_pos
-	add_child(l_lamp)
+	# Banquette avant du charretier avec coussin tissu
+	var bench_z := bed_z - bed_l / 2.0 + 0.22
+	Mk.box(self, Vector3(bed_w * 0.86, 0.28, 0.38), Vector3(0, bed_y + 0.16, bench_z), dark_wood)
+	Mk.box(self, Vector3(bed_w * 0.82, 0.09, 0.34), Vector3(0, bed_y + 0.33, bench_z), Color("d6b588"))
 
+	# Chargement authentique dans la benne (sacs de riz/oignons, bidons jaunes 20L, caisses)
+	var cargo_kind := sd % 3
+	if cargo_kind == 0:
+		# Sacs de riz / oignons en toile de jute empilés
+		var sack_cols := [Color("d6c3a5"), Color("c8b28e"), Color("e2d5be")]
+		for k in 5:
+			var sm := MeshInstance3D.new()
+			var cap := CapsuleMesh.new()
+			cap.radius = 0.2
+			cap.height = 0.68
+			sm.mesh = cap
+			sm.material_override = Mk.mat(sack_cols[k % sack_cols.size()])
+			sm.rotation.z = PI * 0.5
+			sm.position = Vector3(-0.32 + float(k % 2) * 0.64, bed_y + 0.22 + float(k / 4) * 0.28, bed_z + 0.1 + float((k / 2) % 2) * 0.45)
+			add_child(sm)
+	elif cargo_kind == 1:
+		# Bidons jaunes et bleus de 20L (transport d'eau / huile à Dakar)
+		for k in 6:
+			var bc: Color = Color("facc15") if k % 3 != 0 else Color("2563eb")
+			var bx := -0.4 + float(k % 3) * 0.4
+			var bz := bed_z + 0.15 + float(k / 3) * 0.48
+			Mk.box(self, Vector3(0.28, 0.42, 0.24), Vector3(bx, bed_y + 0.23, bz), bc, false)
+			Mk.cyl(self, 0.045, 0.045, 0.07, Vector3(bx, bed_y + 0.46, bz), Color("1e293b"), false, 6)
+	else:
+		# Caisses de fruits & légumes du marché
+		var crate_cols := [Color("dc2626"), Color("16a34a"), Color("ea580c"), Color("eab308")]
+		for k in 4:
+			var cx := -0.35 + float(k % 2) * 0.7
+			var cz := bed_z + 0.15 + float(k / 2) * 0.52
+			Mk.box(self, Vector3(0.56, 0.34, 0.44), Vector3(cx, bed_y + 0.19, cz), Color("9a6f47"), false)
+			Mk.box(self, Vector3(0.48, 0.12, 0.36), Vector3(cx, bed_y + 0.38, cz), crate_cols[k], false)
+
+	# Brancards en bois reliant la charrette au harnais du cheval
+	for side in [-1, 1]:
+		var x_horse: float = float(side) * 0.34
+		var shaft := Mk.cyl(self, 0.036, 0.042, 2.55, Vector3(x_horse, bed_y + 0.08, -0.68), dark_wood, false, 8)
+		shaft.rotation.x = PI * 0.5
+		shaft.rotation.z = float(side) * -0.05
+
+	# Lanterne artisanale avec verre émissif chaud (zéro coût OmniLight sur mobile)
+	var lantern_pos := Vector3(-bed_w / 2.0 - 0.08, bed_y + 0.38, bench_z)
+	Mk.cyl(self, 0.012, 0.012, 0.16, lantern_pos + Vector3(0, 0.1, 0), iron, false, 4)
+	Mk.cyl(self, 0.06, 0.08, 0.18, lantern_pos, Color("222222"), false, 8)
+	Mk.cyl(self, 0.048, 0.048, 0.12, lantern_pos, Color("ffe066"), false, 8)
+
+	# --- CHEVAL ANATOMIQUE (formes organiques lissées) ---
 	_horse_node = Node3D.new()
 	_horse_node.name = "Cheval"
-	_horse_node.position = Vector3(0, 0, -2.0)
+	_horse_node.position = Vector3(0, 0, -2.02)
 	add_child(_horse_node)
 
-	Mk.box(_horse_node, Vector3(0.56, 0.62, 1.3), Vector3(0, 0.88, 0.0), horse_col)
-	Mk.box(_horse_node, Vector3(0.54, 0.58, 0.45), Vector3(0, 0.9, 0.55), horse_col)
-	Mk.box(_horse_node, Vector3(0.54, 0.64, 0.45), Vector3(0, 0.88, -0.5), horse_col)
+	# Tronc (capsule horizontale) + croupe + poitrail arrondis
+	var barrel := MeshInstance3D.new()
+	var barrel_mesh := CapsuleMesh.new()
+	barrel_mesh.radius = 0.31
+	barrel_mesh.height = 1.48
+	barrel_mesh.radial_segments = 14
+	barrel_mesh.rings = 6
+	barrel.mesh = barrel_mesh
+	barrel.material_override = horse_mat
+	barrel.rotation.x = PI * 0.5
+	barrel.position = Vector3(0, 1.02, 0.02)
+	_horse_node.add_child(barrel)
 
-	var neck := Mk.box(_horse_node, Vector3(0.3, 0.62, 0.5), Vector3(0, 1.25, -0.75), horse_col)
-	neck.rotation.x = 0.42
-	var mane := Mk.box(_horse_node, Vector3(0.08, 0.65, 0.45), Vector3(0, 1.32, -0.7), horse_dark)
-	mane.rotation.x = 0.42
+	for part_p in [Vector3(0, 1.04, 0.54), Vector3(0, 1.04, -0.48)]:
+		var sp := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.32
+		sm.height = 0.62
+		sm.radial_segments = 12
+		sm.rings = 6
+		sp.mesh = sm
+		sp.material_override = horse_mat
+		sp.position = part_p
+		_horse_node.add_child(sp)
 
+	# Encolure conique galbée + crinière
+	var neck := Mk.cyl(_horse_node, 0.14, 0.24, 0.78, Vector3(0, 1.38, -0.72), horse_col, false, 12)
+	neck.material_override = horse_mat
+	neck.rotation.x = 0.48
+	for mk_i in 4:
+		var tuft := Mk.box(_horse_node, Vector3(0.06, 0.16, 0.18), Vector3(0, 1.24 + mk_i * 0.14, -0.52 - mk_i * 0.09), horse_dark, false)
+		tuft.rotation.x = 0.48
+
+	# Tête fine & expressive (crâne + chanfrein conique + naseaux + oreilles + œillères + bride)
 	_horse_head = Node3D.new()
 	_horse_head.name = "TeteCheval"
-	_horse_head.position = Vector3(0, 1.52, -1.05)
+	_horse_head.position = Vector3(0, 1.66, -1.0)
 	_horse_node.add_child(_horse_head)
 
-	Mk.box(_horse_head, Vector3(0.28, 0.32, 0.48), Vector3(0, 0, -0.05), horse_col).rotation.x = -0.35
-	Mk.box(_horse_head, Vector3(0.22, 0.22, 0.3), Vector3(0, -0.15, -0.32), horse_col).rotation.x = -0.1
-	Mk.box(_horse_head, Vector3(0.2, 0.1, 0.06), Vector3(0, -0.18, -0.47), horse_dark)
+	var skull := MeshInstance3D.new()
+	var skull_m := SphereMesh.new()
+	skull_m.radius = 0.17
+	skull_m.height = 0.34
+	skull.mesh = skull_m
+	skull.material_override = horse_mat
+	_horse_head.add_child(skull)
+
+	var snout := Mk.cyl(_horse_head, 0.085, 0.145, 0.44, Vector3(0, -0.14, -0.22), horse_col, false, 10)
+	snout.material_override = horse_mat
+	snout.rotation.x = 1.15
+	var muzzle := MeshInstance3D.new()
+	var muz_m := SphereMesh.new()
+	muz_m.radius = 0.092
+	muz_m.height = 0.18
+	muzzle.mesh = muz_m
+	muzzle.material_override = dark_mat
+	muzzle.position = Vector3(0, -0.23, -0.4)
+	_horse_head.add_child(muzzle)
+
 	for side in [-1, 1]:
-		Mk.box(_horse_head, Vector3(0.04, 0.06, 0.06), Vector3(side * 0.14, 0.05, -0.12), horse_dark)
-		var ear := Mk.box(_horse_head, Vector3(0.06, 0.16, 0.06), Vector3(side * 0.09, 0.22, 0.1), horse_col)
-		ear.rotation.z = side * -0.15
+		# Yeux + œillères en cuir de cheval de trait
+		Mk.box(_horse_head, Vector3(0.03, 0.05, 0.05), Vector3(side * 0.14, 0.03, -0.09), Color("09090b"), false)
+		Mk.box(_horse_head, Vector3(0.02, 0.13, 0.11), Vector3(side * 0.165, 0.02, -0.04), Color("5c240c"), false)
+		# Oreilles pointues
+		var ear := Mk.cyl(_horse_head, 0.012, 0.042, 0.17, Vector3(side * 0.085, 0.19, 0.04), horse_col, false, 6)
+		ear.material_override = horse_mat
+		ear.rotation.z = side * -0.18
 		ear.rotation.x = -0.15
+	# Licol rouge et doré
+	var bridle := Mk.cyl(_horse_head, 0.11, 0.11, 0.04, Vector3(0, -0.16, -0.28), Color("b91c1c"), false, 10)
+	bridle.rotation.x = 1.15
+	Mk.box(_horse_head, Vector3(0.32, 0.035, 0.04), Vector3(0, 0.08, -0.02), Color("b91c1c"), false)
 
-	var tail := Mk.box(_horse_node, Vector3(0.12, 0.65, 0.15), Vector3(0, 0.72, 0.85), horse_dark)
-	tail.rotation.x = -0.22
+	# Queue fluide pivotante
+	_horse_tail = Node3D.new()
+	_horse_tail.position = Vector3(0, 1.1, 0.78)
+	_horse_node.add_child(_horse_tail)
+	var tail_mesh := Mk.cyl(_horse_tail, 0.05, 0.09, 0.72, Vector3(0, -0.34, 0.12), horse_dark, false, 8)
+	tail_mesh.material_override = dark_mat
+	tail_mesh.rotation.x = -0.32
 
+	# 4 pattes anatomiques (cuisse/épaule + articulation genou + canon fin + sabot noir)
 	_horse_legs.clear()
 	var leg_defs := [
-		Vector3(-0.2, 0.45, -0.42),
-		Vector3(0.2, 0.45, -0.42),
-		Vector3(-0.2, 0.45, 0.5),
-		Vector3(0.2, 0.45, 0.5),
+		Vector3(-0.2, 0.92, -0.44),
+		Vector3(0.2, 0.92, -0.44),
+		Vector3(-0.2, 0.92, 0.48),
+		Vector3(0.2, 0.92, 0.48),
 	]
 	for idx in leg_defs.size():
 		var lp: Vector3 = leg_defs[idx]
 		var leg_pivot := Node3D.new()
 		leg_pivot.name = "Patte_%d" % idx
-		leg_pivot.position = Vector3(lp.x, 0.8, lp.z)
+		leg_pivot.position = lp
 		_horse_node.add_child(leg_pivot)
-		Mk.box(leg_pivot, Vector3(0.15, 0.52, 0.16), Vector3(0, -0.26, 0), horse_col)
-		Mk.cyl(leg_pivot, 0.08, 0.08, 0.12, Vector3(0, -0.52, 0), Color("151515"), false, 8)
+		var upper := Mk.cyl(leg_pivot, 0.068, 0.092, 0.44, Vector3(0, -0.22, 0), horse_col, false, 8)
+		upper.material_override = horse_mat
+		var knee := MeshInstance3D.new()
+		var km := SphereMesh.new()
+		km.radius = 0.068
+		km.height = 0.136
+		knee.mesh = km
+		knee.material_override = horse_mat
+		knee.position = Vector3(0, -0.44, 0)
+		leg_pivot.add_child(knee)
+		var cannon := Mk.cyl(leg_pivot, 0.048, 0.058, 0.4, Vector3(0, -0.64, 0), horse_col, false, 8)
+		cannon.material_override = horse_mat
+		Mk.cyl(leg_pivot, 0.056, 0.068, 0.1, Vector3(0, -0.87, 0), Color("141414"), false, 8)
 		_horse_legs.append(leg_pivot)
 
-	Mk.box(_horse_node, Vector3(0.58, 0.1, 0.08), Vector3(0, 0.95, -0.72), Color("8b2500"))
-	Mk.box(_horse_node, Vector3(0.58, 0.1, 0.18), Vector3(0, 1.1, 0.0), Color("8b2500"))
+	# Harnais complet en cuir (collier de poitrail, sellette dorsale, pompons vert-jaune-rouge)
+	var collar := Mk.cyl(_horse_node, 0.34, 0.34, 0.1, Vector3(0, 1.06, -0.58), Color("6b2108"), false, 12)
+	collar.rotation.x = 1.25
+	var saddle := Mk.cyl(_horse_node, 0.33, 0.33, 0.16, Vector3(0, 1.03, -0.02), Color("6b2108"), false, 12)
+	saddle.rotation.x = PI * 0.5
 	for k in 3:
 		var c: Color = [Color("00853f"), Color("fdef42"), Color("e31b23")][k]
-		Mk.box(_horse_node, Vector3(0.08, 0.08, 0.04), Vector3(-0.16 + k * 0.16, 0.82, -0.76), c)
+		Mk.cyl(_horse_node, 0.04, 0.055, 0.1, Vector3(-0.15 + k * 0.15, 0.86, -0.78), c, false, 6)
 
+	# Rênes tendues entre la bride et les mains du charretier
 	for side in [-1, 1]:
-		var r_mesh := Mk.box(self, Vector3(0.02, 0.02, 1.8), Vector3(float(side) * 0.22, 1.05, -1.0), Color("4a2205"))
-		r_mesh.rotation.y = float(side) * 0.04
+		var r_mesh := Mk.cyl(self, 0.012, 0.012, 2.05, Vector3(float(side) * 0.2, 1.22, -1.15), Color("4a2205"), false, 6)
+		r_mesh.rotation.x = PI * 0.5 - 0.14
+		r_mesh.rotation.z = float(side) * 0.05
 
-	_add_charretier(Vector3(0, bed_y + 0.35, bench_z))
+	_add_charretier(Vector3(0, bed_y + 0.36, bench_z))
 
 
 func _add_charretier(pos: Vector3) -> void:
-	_rider = load("res://scripts/util/real_character.gd").create(self, "homme_tunique", 1)
+	_rider = load("res://scripts/util/real_character.gd").create(self, "homme_tunique", 1 + (get_instance_id() % 9))
 	_rider.position = pos
 	_rider.play_clip("sit", 0.0)
 	_rider.scale = Vector3.ONE * 0.95
 	_rider.visible = true
-	var hat := Mk.cyl(_rider, 0.32, 0.15, 0.12, Vector3(0, 1.52, 0), Color("d4a373"), false, 12)
-	Mk.cyl(hat, 0.48, 0.48, 0.02, Vector3(0, -0.05, 0), Color("c49363"), false, 16)
+	# Chapeau de paille conique typique (chapeau peul)
+	var hat := Mk.cyl(_rider, 0.04, 0.28, 0.18, Vector3(0, 1.56, 0), Color("d4a373"), false, 12)
+	Mk.cyl(hat, 0.44, 0.44, 0.025, Vector3(0, -0.08, 0), Color("c49363"), false, 16)
 
 
 func _update_horse_animation(delta: float) -> void:
 	var moving := absf(speed) > 0.15
 	if moving:
-		_charette_trot_t += delta * (absf(speed) * 2.2)
+		_charette_trot_t += delta * (absf(speed) * 2.1)
+		if _horse_node:
+			_horse_node.position.y = absf(sin(_charette_trot_t)) * 0.045
 		if _horse_head:
-			_horse_head.rotation.x = sin(_charette_trot_t * 2.0) * 0.12
+			_horse_head.rotation.x = sin(_charette_trot_t * 2.0) * 0.11
+		if _horse_tail:
+			_horse_tail.rotation.z = sin(_charette_trot_t * 1.3) * 0.18
+		# Vrai trot diagonal : (AV-G + AR-D) en phase, (AV-D + AR-G) en opposition
+		var diag_phases := [0.0, PI, PI, 0.0]
 		for idx in _horse_legs.size():
 			var leg: Node3D = _horse_legs[idx]
-			var phase := float(idx % 2) * PI
-			if idx >= 2:
-				phase += PI * 0.5
-			leg.rotation.x = sin(_charette_trot_t + phase) * 0.4
+			leg.rotation.x = sin(_charette_trot_t + diag_phases[idx % 4]) * 0.44
 		if driver:
 			_trot_sfx_timer -= delta
 			if _trot_sfx_timer <= 0.0:
-				_trot_sfx_timer = clampf(0.55 / maxf(1.0, absf(speed)), 0.18, 0.5)
-				Audio.play_sfx("coin", -26.0)
+				_trot_sfx_timer = clampf(0.55 / maxf(1.0, absf(speed)), 0.2, 0.48)
+				Audio.play_sfx("thud", -22.0)
 	else:
+		if _horse_node:
+			_horse_node.position.y = lerpf(_horse_node.position.y, 0.0, 6.0 * delta)
 		if _horse_head:
 			_horse_head.rotation.x = lerpf(_horse_head.rotation.x, 0.0, 5.0 * delta)
+		if _horse_tail:
+			_horse_tail.rotation.z = sin(Time.get_ticks_msec() * 0.002) * 0.08
 		for leg in _horse_legs:
 			leg.rotation.x = lerpf(leg.rotation.x, 0.0, 5.0 * delta)
 
@@ -1010,39 +1220,80 @@ func set_passenger(p) -> void:
 		Audio.set_radio(false)
 
 
-## Point visé sur l'itinéraire, décalé sur la voie de droite.
-func _route_target() -> Vector3:
-	var prev := route_pts[route_i - 1]
-	var target := route_pts[route_i]
+## Point visé sur l'itinéraire, décalé proprement sur la voie de droite.
+func _route_target(idx := -1) -> Vector3:
+	var i: int = route_i if idx < 0 else clampi(idx, 1, route_pts.size() - 1)
+	var prev := route_pts[i - 1]
+	var target := route_pts[i]
 	var seg := target - prev
 	seg.y = 0.0
 	if seg.length() > 0.1:
 		var d := seg.normalized()
-		target += Vector3(-d.z, 0, d.x) * 2.3
+		var lane_off := 1.55 if vehicle_type == "taxi" else 1.95
+		target += Vector3(-d.z, 0, d.x) * lane_off
 	return target
+
+
+## Point d'anticipation (Pure Pursuit) à `lookahead` m devant le véhicule sur la route.
+func _route_lookahead(lookahead: float) -> Vector3:
+	var curr := _route_target(route_i)
+	var prev := route_pts[route_i - 1]
+	var seg := curr - prev
+	seg.y = 0.0
+	var seg_len := seg.length()
+	var pos_flat := Vector3(global_position.x, 0.0, global_position.z)
+	var rem := lookahead
+	if seg_len > 0.2:
+		var seg_dir := seg / seg_len
+		var proj := clampf((pos_flat - Vector3(prev.x, 0.0, prev.z)).dot(seg_dir), 0.0, seg_len)
+		var along := proj + rem
+		if along <= seg_len:
+			return Vector3(prev.x, curr.y, prev.z) + seg_dir * along
+		rem -= (seg_len - proj)
+	var idx := route_i
+	var p_a := curr
+	while rem > 0.0 and idx + 1 < route_pts.size():
+		idx += 1
+		var p_b := _route_target(idx)
+		var d := p_b - p_a
+		d.y = 0.0
+		var l := d.length()
+		if l > 0.1:
+			if rem <= l:
+				return p_a + (d / l) * rem
+			rem -= l
+		p_a = p_b
+	return p_a
 
 
 func _route_drive(delta: float) -> Vector2:
 	if _dwell > 0.0:
 		_dwell -= delta
 		return Vector2.ZERO
-	# Coincé contre un obstacle : petite marche arrière pour se dégager
+	# Coincé contre un obstacle : petite marche arrière braquée pour se dégager
 	if _reverse_t > 0.0:
 		_reverse_t -= delta
-		return Vector2(0.6, -5.0)
-	if absf(speed) > 3.0 and get_real_velocity().length() < 0.5:
+		return Vector2(_turn_dir if absf(_turn_dir) > 0.1 else 0.7, -4.5)
+	if get_real_velocity().length() < 0.6 and not _obstacle_ahead():
 		_stuck_t += delta
-		if _stuck_t > 2.0:
+		if _stuck_t > 1.8:
 			_stuck_t = 0.0
-			_reverse_t = 1.2
+			_turn_dir = -0.8 if (get_instance_id() % 2 == 0) else 0.8
+			_reverse_t = 1.0
 	else:
 		_stuck_t = 0.0
+
 	var target := _route_target()
 	var to := target - global_position
 	to.y = 0.0
-	# Les points OSM peuvent être très rapprochés : on avance jusqu'au premier point assez loin.
+	# Avance le waypoint s'il est atteint (< 6.5 m) OU déjà dépassé dans l'axe du segment (évite de tourner en rond)
 	var guard := 0
-	while to.length() < 4.5 and guard < 8:
+	while guard < 10:
+		var seg_d := route_pts[route_i] - route_pts[route_i - 1]
+		seg_d.y = 0.0
+		var passed := seg_d.length() > 0.5 and to.length() < 12.0 and (global_position - target).dot(seg_d.normalized()) > 0.0
+		if to.length() >= 6.5 and not passed:
+			break
 		guard += 1
 		if route_stops.has(route_i):
 			_dwell = 5.0
@@ -1060,19 +1311,43 @@ func _route_drive(delta: float) -> Vector2:
 		target = _route_target()
 		to = target - global_position
 		to.y = 0.0
-	var desired := atan2(-to.x, -to.z)
+
+	# Direction lissée via Pure Pursuit (évite les zigzags et sorties de route)
+	var aim := _route_lookahead(8.5 if vehicle_type == "taxi" else 10.5)
+	var aim_to := aim - global_position
+	aim_to.y = 0.0
+	if aim_to.length() < 1.0:
+		aim_to = to
+	var desired := atan2(-aim_to.x, -aim_to.z)
 	var diff := wrapf(desired - rotation.y, -PI, PI)
-	var steer := clampf(diff * 2.5, -1.0, 1.0)
-	var tgt := minf(max_speed * 0.55, 12.0)
-	if absf(diff) > 0.3:
-		tgt = 7.0 if absf(diff) < 0.8 else 4.0
-	# Ralentir à l'approche d'un arrêt de bus
+	var steer := clampf(diff * 1.9, -1.0, 1.0)
+
+	# Vitesse adaptée à la courbure actuelle et au virage suivant
+	var cruise := minf(max_speed * 0.52, 13.5 if vehicle_type == "taxi" else 11.5)
+	var tgt := cruise
+	if absf(diff) > 0.25:
+		tgt = minf(tgt, lerpf(cruise, 4.8, clampf((absf(diff) - 0.25) / 0.85, 0.0, 1.0)))
+	if route_i + 1 < route_pts.size():
+		var d1 := route_pts[route_i] - route_pts[route_i - 1]
+		var d2 := route_pts[route_i + 1] - route_pts[route_i]
+		d1.y = 0.0
+		d2.y = 0.0
+		if d1.length() > 0.5 and d2.length() > 0.5 and to.length() < 18.0:
+			var turn_ang := d1.normalized().angle_to(d2.normalized())
+			if turn_ang > 0.45:
+				tgt = minf(tgt, 6.5 if turn_ang < 1.0 else 4.8)
+
+	# Ralentir à l'approche d'un arrêt de bus ou de la destination finale du taxi
+	if not route_loop and route_i >= route_pts.size() - 2:
+		var d_end := global_position.distance_to(route_pts[route_pts.size() - 1])
+		if d_end < 18.0:
+			tgt = minf(tgt, maxf(3.0, d_end * 0.45))
 	for k in range(route_i, mini(route_i + 3, route_pts.size())):
 		if route_stops.has(k):
 			var d_stop := global_position.distance_to(route_pts[k])
 			if d_stop < 24.0:
 				tgt = minf(tgt, maxf(1.8, d_stop * 0.25))
-	# Feux de circulation pour les bus de ligne
+	# Feux de circulation pour les bus de ligne et taxis
 	if ai_city and ai_city.lights:
 		var n_sig: int = ai_city.lights.nearest_signal(global_position, 34.0)
 		if n_sig >= 0:
@@ -1086,15 +1361,28 @@ func _route_drive(delta: float) -> Vector2:
 					if dist_sig < j_rad + 24.0 and dist_sig > j_rad * 0.5:
 						tgt = minf(tgt, maxf(0.0, (dist_sig - j_rad - 2.0) * 0.85))
 						if dist_sig <= j_rad + 2.5:
-							tgt = 0.0 # Le bus s'arrête au feu rouge
+							tgt = 0.0
 	if _obstacle_ahead():
 		_ai_blocked += delta
-		if _ai_blocked < 4.0:
+		if _ai_blocked < 2.2:
 			tgt = 0.0
-		elif _ai_blocked > 6.0:
+		elif _ai_blocked < 3.4:
+			# Contournement doux par la gauche en klaxonnant
+			steer = clampf(steer + 0.55, -1.0, 1.0)
+			tgt = 4.0
+		elif _ai_blocked > 5.0 and passenger != null:
+			# Dégagement propre sur le prochain tronçon libre pour ne jamais bloquer le passager
 			_ai_blocked = 0.0
-		# Bloqué : un coup de klaxon, comme à Dakar (seulement près de la caméra)
-		if _ai_blocked > 1.5 and not _honked:
+			var next_p := _route_target()
+			global_position = Vector3(next_p.x, global_position.y + 0.15, next_p.z)
+			var sd2 := route_pts[route_i] - route_pts[route_i - 1]
+			sd2.y = 0.0
+			if sd2.length() > 0.2:
+				rotation.y = atan2(-sd2.x, -sd2.z)
+				_motion_yaw = rotation.y
+		elif _ai_blocked > 5.0:
+			_ai_blocked = 0.0
+		if _ai_blocked > 1.2 and not _honked:
 			_honked = true
 			_honk()
 	else:

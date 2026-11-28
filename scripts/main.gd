@@ -19,6 +19,7 @@ const Arena = preload("res://scripts/world/arena.gd")
 const Foot = preload("res://scripts/world/foot.gd")
 const Lutte = preload("res://scripts/world/lutte.gd")
 const StreetFight = preload("res://scripts/world/street_fight.gd")
+const StreetActivities = preload("res://scripts/world/street_activities.gd")
 const NetLutteUI = preload("res://scripts/net/net_lutte_ui.gd")
 const RemotePlayers = preload("res://scripts/net/remote_players.gd")
 const NetTraffic = preload("res://scripts/net/net_traffic.gd")
@@ -48,22 +49,23 @@ const Stade = preload("res://scripts/world/stade.gd")
 const Ter = preload("res://scripts/transport/ter.gd")
 
 const TRAFFIC := [
-	"taxi", "jakarta", "tata", "clando", "suv", "car_rapide", "grosse_moto", "brt",
-	"taxi", "jakarta", "ndiaga", "tata", "clando", "police", "grosse_moto",
-	"jakarta", "taxi", "car_rapide", "grosse_moto", "suv", "tata", "charette",
-	"taxi", "jakarta", "ndiaga", "car_rapide", "police", "brt", "clando",
-	"grosse_moto", "taxi", "jakarta", "clando", "suv", "car_rapide", "tata",
-	"jakarta", "taxi", "grosse_moto", "ndiaga", "clando", "tata", "charette",
-	"car_rapide", "jakarta", "taxi", "police", "grosse_moto", "brt", "suv",
-	"suv", "clando", "jakarta", "taxi", "ndiaga", "car_rapide", "tata",
-	"coach", "jakarta", "grosse_moto", "taxi", "clando", "bus", "tata"
+	"taxi", "tiak_tiak", "charette", "jakarta", "tata", "clando", "tiak_tiak", "suv", "car_rapide", "brt",
+	"taxi", "charette", "tiak_tiak", "jakarta", "ndiaga", "tata", "clando", "police", "tiak_tiak", "grosse_moto",
+	"jakarta", "taxi", "tiak_tiak", "charette", "car_rapide", "grosse_moto", "suv", "tata", "clando", "taxi",
+	"taxi", "tiak_tiak", "charette", "jakarta", "ndiaga", "car_rapide", "police", "brt", "clando", "suv",
+	"grosse_moto", "taxi", "tiak_tiak", "jakarta", "charette", "clando", "suv", "car_rapide", "tata", "taxi",
+	"tiak_tiak", "jakarta", "taxi", "grosse_moto", "ndiaga", "clando", "charette", "tata", "car_rapide", "suv",
+	"car_rapide", "tiak_tiak", "jakarta", "taxi", "police", "grosse_moto", "charette", "brt", "suv", "clando",
+	"suv", "clando", "tiak_tiak", "jakarta", "taxi", "ndiaga", "charette", "car_rapide", "tata", "taxi",
+	"coach", "tiak_tiak", "jakarta", "grosse_moto", "taxi", "clando", "charette", "bus", "tata", "suv",
+	"taxi", "tiak_tiak", "charette", "clando", "car_rapide", "suv", "jakarta", "charette", "tata", "tiak_tiak",
 ]
 ## Les voitures et piétons trop loin sont replacés près du joueur (comme dans GTA).
-const PED_RECYCLE := 120.0
+const PED_RECYCLE := 80.0
 const ANIM_NEAR := 22.0 ## en deçà : personnages animés à chaque image
 const ANIM_MID := 50.0 ## en deçà : 15 images/s, au-delà 8
-const CAR_LOD := 70.0 ## au-delà : voitures du trafic calculées une image physique sur trois
-const CAR_RECYCLE := 260.0
+const CAR_LOD := 65.0 ## au-delà : voitures du trafic calculées une image physique sur trois
+const CAR_RECYCLE := 190.0
 
 var city
 var player
@@ -338,6 +340,10 @@ func _ready() -> void:
 	street_fight = StreetFight.new()
 	street_fight.main = self
 	add_child(street_fight)
+	# Jeunes dans les rues : foot de quartier, streetball, skate et lutte (mbappat)
+	var street_activities = StreetActivities.new()
+	street_activities.main = self
+	add_child(street_activities)
 	_update_daylight()
 	_maybe_screenshot()
 	CrashReport.step("en jeu (%s)" % ("en ligne" if Net.online else "solo"))
@@ -502,7 +508,7 @@ func _spawn_local_traffic() -> void:
 		var v = Vehicle.new()
 		v.vehicle_type = TRAFFIC[k]
 		add_child(v)
-		v.respawn_in_traffic(city, pp, 22.0, 200.0)
+		v.respawn_in_traffic(city, pp, 18.0, 155.0)
 		traffic.append(v)
 		if v.vehicle_type == "police":
 			v.is_patrol = true

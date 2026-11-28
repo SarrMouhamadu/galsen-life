@@ -266,14 +266,32 @@ func _enter_train() -> void:
 		player.visible = false
 		player.global_position = _train_node.global_position + Vector3(0, 1.5, 0)
 	
-	# Option de voyage express vers le Stade Abdoulaye Wade
-	get_tree().create_timer(3.0).timeout.connect(func():
+	# Option de voyage express vers le Stade Abdoulaye Wade (laisse le temps de discuter avec les passagers)
+	get_tree().create_timer(8.0).timeout.connect(func():
 		if _riding:
 			GameState.notify.emit("🚆 Destination atteinte : Gare TER Diamniadio — Stade Abdoulaye Wade !")
 			_exit_train()
 			if player and main and main.stade:
 				player.global_position = main.stade.WADE_ORIGIN + Vector3(-85.0, 0.5, 0)
 	)
+
+
+func _open_ter_passenger_chat() -> void:
+	if hud == null or not hud.has_method("show_choices"):
+		return
+	var replies := [
+		"Passager TER : « Le TER Dakar–Diamniadio, c'est rapide, climatisé et ponctuel ! »",
+		"Étudiant à bord : « Je descends à Diamniadio pour voir le Stade Abdoulaye Wade ! »",
+		"Passagère : « Salam ! Quelle vue sur Dakar depuis le train ! »",
+	]
+	var choices := [
+		["🗣️ Discuter avec les passagers du TER", func():
+			GameState.notify.emit(replies.pick_random())
+			Audio.play_sfx("click", -8.0)],
+		["🚪 Descendre à la gare de Dakar", func():
+			_exit_train()],
+	]
+	hud.show_choices("🚆 À bord du TER Dakar", choices, func(): pass)
 
 
 func _exit_train() -> void:
@@ -291,7 +309,7 @@ func get_hint() -> String:
 	if not player:
 		return ""
 	if _riding:
-		return "Descendre du TER"
+		return "🗣️ Discuter / Descendre du TER"
 	if player.current_vehicle != null or player.riding != null:
 		return ""
 	var s = _spot_near(player.global_position)
@@ -304,7 +322,10 @@ func try_interact() -> bool:
 	if not player:
 		return false
 	if _riding:
-		_exit_train()
+		if hud != null and hud.has_method("show_choices"):
+			_open_ter_passenger_chat()
+		else:
+			_exit_train()
 		return true
 	if player.current_vehicle != null or player.riding != null:
 		return false

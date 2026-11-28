@@ -2,7 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-path="res://.godot/imported/dakar_immeubles_plateau.jpg-fc758fdd1f8cbebaac5e86ee851f4bd0.ctex"
+uid="uid://cwc000kpshl8o"
+path="res://.godot/imported/dakar_immeubles_plateau.jpg-2252e0f350ee0114b7b8c7c120547141.ctex"
 metadata={
 "vram_texture": false
 }
@@ -10,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://textures/world/dakar_immeubles_plateau.jpg"
-dest_files=["res://.godot/imported/dakar_immeubles_plateau.jpg-fc758fdd1f8cbebaac5e86ee851f4bd0.ctex"]
+dest_files=["res://.godot/imported/dakar_immeubles_plateau.jpg-2252e0f350ee0114b7b8c7c120547141.ctex"]
 
 [params]
 
