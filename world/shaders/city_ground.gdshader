@@ -232,10 +232,14 @@ void fragment() {
 			nw = normalize(T * tn.x * 0.7 + B * tn.y * 0.7 + n * max(tn.z, 0.2));
 		}
 	} else if (layer == 1.0 && flat_face && COLOR.b < 0.02) {
-		// Trottoir dallé (direction de la rue dans la couleur, voir tools/bake_dakar.gd)
+		// Trottoir dallé (direction de la rue dans la couleur, voir tools/bake_dakar.gd) + micro-relief PBR
 		vec2 u = normalize(vec2(COLOR.r * 2.0 - 1.0, COLOR.g) + vec2(1e-4, 0.0));
 		vec4 d = texture(detail_tex, vec3(uv / 1.2, 2.0)); // grain du béton
 		pavers(v_wp.xz, u, d, col, rough);
+		if (city_detail > 0.5) {
+			vec3 tn = texture(normal_tex, vec3(uv / 1.4, 2.0)).xyz * 2.0 - 1.0;
+			nw = normalize(T * tn.x * 0.55 + B * tn.y * 0.55 + n * max(tn.z, 0.25));
+		}
 	} else if (layer >= 0.0) {
 		vec4 d = texture(detail_tex, vec3(uv / scale, layer));
 		// Grande variation (casse la répétition) : la même texture, beaucoup plus grande

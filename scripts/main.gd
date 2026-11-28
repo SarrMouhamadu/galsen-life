@@ -107,6 +107,11 @@ var hud
 var sun: DirectionalLight3D
 var env: Environment
 var sky_mat: ProceduralSkyMaterial
+var _pano_sky_mat: PanoramaSkyMaterial
+var _tex_sky_day: Texture2D
+var _tex_sky_sunset: Texture2D
+var _sky_res: Sky
+var _sky_mode := ""
 var peds: Array = []
 var traffic: Array = []
 var parked: Array = [] ## voitures garées : physique endormie tant que personne n'y monte
@@ -548,6 +553,16 @@ func _build_environment() -> void:
 	sky_mat.energy_multiplier = 1.15
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	_sky_res = sky
+	if ResourceLoader.exists("res://textures/sky/sky_afternoon_2k.jpg"):
+		_tex_sky_day = load("res://textures/sky/sky_afternoon_2k.jpg")
+	if ResourceLoader.exists("res://textures/sky/sky_sunset_2k.jpg"):
+		_tex_sky_sunset = load("res://textures/sky/sky_sunset_2k.jpg")
+	if _tex_sky_day != null:
+		_pano_sky_mat = PanoramaSkyMaterial.new()
+		_pano_sky_mat.panorama = _tex_sky_day
+		_pano_sky_mat.energy_multiplier = 1.15
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -643,6 +658,24 @@ func _update_daylight() -> void:
 	sky_mat.sky_top_color = Color("0b1026").lerp(Color("3a7bd5"), day)
 	sky_mat.sky_horizon_color = Color("27304f").lerp(Color("f1d9a8"), day)
 	sky_mat.ground_horizon_color = Color("1c2340").lerp(Color("e0c89a"), day)
+	# Ciel photographique 2K le jour & au coucher de soleil (reflets réalistes sur carrosseries et vitres)
+	if _sky_res and _pano_sky_mat:
+		if elev > 0.22 and _tex_sky_day != null:
+			if _sky_mode != "day":
+				_sky_mode = "day"
+				_pano_sky_mat.panorama = _tex_sky_day
+				_sky_res.sky_material = _pano_sky_mat
+			_pano_sky_mat.energy_multiplier = lerpf(0.95, 1.2, day)
+		elif elev > -0.02 and _tex_sky_sunset != null:
+			if _sky_mode != "sunset":
+				_sky_mode = "sunset"
+				_pano_sky_mat.panorama = _tex_sky_sunset
+				_sky_res.sky_material = _pano_sky_mat
+			_pano_sky_mat.energy_multiplier = lerpf(0.55, 1.05, clampf((elev + 0.02) / 0.24, 0.0, 1.0))
+		else:
+			if _sky_mode != "night":
+				_sky_mode = "night"
+				_sky_res.sky_material = sky_mat
 	# Lampadaires allumés de 18 h 30 à 6 h 30 environ ; nuages, pluie et harmattan
 	var night := clampf(1.0 - (elev + 0.08) * 6.0, 0.0, 1.0)
 	if weather:

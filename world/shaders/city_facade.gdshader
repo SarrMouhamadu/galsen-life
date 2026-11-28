@@ -287,11 +287,12 @@ void fragment() {
 			col = mix(col, sb_col * (0.85 + 0.2 * hash(vec2(floor(u / 0.8), 5.7))), sb_mask * 0.75);
 			rough = mix(rough, 0.58, sb_mask);
 		}
-		// Poussière de sable chaud dakarois au pied des murs
-		if (y < 0.5) {
-			float dust_mask = smoothstep(0.5, 0.0, y);
+		// Poussière de sable chaud dakarois + occlusion naturelle de contact au pied des murs
+		if (y < 0.65) {
+			float dust_mask = smoothstep(0.65, 0.0, y);
 			vec3 dust_col = vec3(0.70, 0.54, 0.38); // sable chaud latéritique de Dakar
-			col = mix(col, dust_col, dust_mask * 0.35);
+			col = mix(col, dust_col, dust_mask * 0.32);
+			col *= mix(1.0, 0.78, smoothstep(0.35, 0.0, y)); // micro-AO au contact trottoir/mur
 		}
 	}
 
