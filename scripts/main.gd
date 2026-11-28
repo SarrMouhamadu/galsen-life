@@ -112,6 +112,9 @@ var _tex_sky_day: Texture2D
 var _tex_sky_sunset: Texture2D
 var _sky_res: Sky
 var _sky_mode := ""
+var _refl_probe: ReflectionProbe
+var _refl_last_pos := Vector3(9999, 0, 9999)
+var _sun_dust: CPUParticles3D
 var peds: Array = []
 var traffic: Array = []
 var parked: Array = [] ## voitures garées : physique endormie tant que personne n'y monte
@@ -404,6 +407,13 @@ func _process(delta: float) -> void:
 	if _lod_t <= 0.0:
 		_lod_t = 0.5
 		var pp: Vector3 = player.get_world_position()
+		if _sun_dust:
+			_sun_dust.global_position = pp + Vector3(0.0, 3.0, 0.0)
+			_sun_dust.emitting = GameState.game_minutes > 390.0 and GameState.game_minutes < 1100.0
+		if _refl_probe and _flat(pp, _refl_last_pos) > 30.0:
+			_refl_last_pos = pp
+			_refl_probe.global_position = pp + Vector3(0.0, 6.0, 0.0)
+			_refl_probe.update_mode = ReflectionProbe.UPDATE_ONCE
 		if (arena and arena.contains(pp)) or (foot and foot.contains(pp)):
 			return # à l'arène de Pikine ou au complexe de mini-foot : pas de recyclage en ville
 		var cam := get_viewport().get_camera_3d()
@@ -618,6 +628,36 @@ func _build_environment() -> void:
 	sun.shadow_normal_bias = 0.8
 	sun.directional_shadow_fade_start = 0.85
 	add_child(sun)
+	# Sonde de réflexion dynamique (reflets réels des immeubles et lumières de Dakar sur les carrosseries)
+	if RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		_refl_probe = ReflectionProbe.new()
+		_refl_probe.size = Vector3(110.0, 42.0, 110.0)
+		_refl_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+		_refl_probe.ambient_mode = ReflectionProbe.AMBIENT_ENVIRONMENT
+		_refl_probe.enable_shadows = false
+		_refl_probe.intensity = 0.85
+		add_child(_refl_probe)
+	# Poussière atmosphérique dorée de Dakar flottant dans la lumière du soleil
+	_sun_dust = CPUParticles3D.new()
+	_sun_dust.amount = 40
+	_sun_dust.lifetime = 5.5
+	_sun_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_sun_dust.emission_box_extents = Vector3(18.0, 4.5, 18.0)
+	_sun_dust.direction = Vector3(1.0, 0.15, 0.3)
+	_sun_dust.spread = 35.0
+	_sun_dust.gravity = Vector3(0.0, -0.02, 0.0)
+	_sun_dust.initial_velocity_min = 0.25
+	_sun_dust.initial_velocity_max = 0.65
+	var dm := QuadMesh.new()
+	dm.size = Vector2(0.06, 0.06)
+	var dmat := StandardMaterial3D.new()
+	dmat.albedo_color = Color(1.0, 0.9, 0.7, 0.28)
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	dm.material = dmat
+	_sun_dust.mesh = dm
+	add_child(_sun_dust)
 
 
 ## Gain d'éclairage selon le renderer

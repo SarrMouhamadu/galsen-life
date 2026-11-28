@@ -76,6 +76,8 @@ func _load(model_name: String, tint_seed: int) -> void:
 	_model.rotation.y = PI
 	_model.position.y = FOOT_LIFT
 	add_child(_model)
+	# Ombre de contact douce aux pieds (ancrage réaliste au sol)
+	load("res://scripts/util/mk.gd").contact_shadow(self, 0.72, 0.72, 0.4)
 	var inst := scene.instantiate()
 	_model.add_child(inst)
 	# Animations en capture de mouvement adaptées à ce personnage

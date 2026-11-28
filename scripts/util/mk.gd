@@ -3,7 +3,42 @@ extends RefCounted
 
 static var _mats := {}
 static var _window_tex: ImageTexture
+static var _shadow_mat_cache := {}
+static var _shadow_tex: ImageTexture
 static var _asphalt_pbr_mat: StandardMaterial3D = null
+
+
+## Ombre de contact douce au sol (Contact AO) sous les véhicules et personnages (empêche l'effet "flottant")
+static func contact_shadow(parent: Node3D, width: float, length: float, opacity := 0.55) -> MeshInstance3D:
+	if _shadow_tex == null:
+		var img := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				var dx := (float(x) - 31.5) / 31.5
+				var dy := (float(y) - 31.5) / 31.5
+				var d := sqrt(dx * dx + dy * dy)
+				var a := pow(clampf(1.0 - d, 0.0, 1.0), 1.8)
+				img.set_pixel(x, y, Color(0.02, 0.02, 0.03, a))
+		_shadow_tex = ImageTexture.create_from_image(img)
+	var key := "%.2f" % opacity
+	if not _shadow_mat_cache.has(key):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = _shadow_tex
+		mat.albedo_color = Color(0.0, 0.0, 0.0, opacity)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		mat.no_depth_test = false
+		_shadow_mat_cache[key] = mat
+	var mi := MeshInstance3D.new()
+	var qm := PlaneMesh.new()
+	qm.size = Vector2(width, length)
+	mi.mesh = qm
+	mi.material_override = _shadow_mat_cache[key]
+	mi.position = Vector3(0, 0.03, 0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
 
 
 ## Matériau PBR Asphalte haute fidélité (Albedo, NormalGL, Roughness CC0) avec projection triplanaire

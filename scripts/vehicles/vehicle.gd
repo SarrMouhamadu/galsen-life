@@ -94,6 +94,7 @@ var _body: Node3D
 var _brake_mat: StandardMaterial3D
 var _reverse_mat: StandardMaterial3D
 var _headlight: SpotLight3D
+var _headlight_beams: Node3D
 var _drift_particles: CPUParticles3D
 var _braking := false
 var _honked := false
@@ -152,6 +153,35 @@ var _lights: Array = []
 var _siren: AudioStreamPlayer3D
 
 
+func _build_headlight_beams() -> void:
+	_headlight_beams = Node3D.new()
+	_headlight_beams.name = "HeadlightBeams"
+	_headlight_beams.visible = false
+	add_child(_headlight_beams)
+	var bm := StandardMaterial3D.new()
+	bm.albedo_color = Color(1.0, 0.94, 0.78, 0.12)
+	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var is_moto := vehicle_type in ["jakarta", "tiak_tiak", "grosse_moto"]
+	var xs: Array = [0.0] if is_moto else [-size.x * 0.34, size.x * 0.34]
+	for x in xs:
+		var cone := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.08
+		cm.bottom_radius = 1.05 if not is_moto else 0.75
+		cm.height = 7.5
+		cm.radial_segments = 10
+		cone.mesh = cm
+		cone.material_override = bm
+		cone.rotation.x = -PI * 0.5 + 0.08
+		cone.position = Vector3(x, 0.72, -size.z * 0.5 - 3.7)
+		cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_headlight_beams.add_child(cone)
+
+
 func _ready() -> void:
 	var t: Dictionary = TYPES.get(vehicle_type, TYPES["taxi"])
 	display_name = t["name"]
@@ -172,6 +202,11 @@ func _ready() -> void:
 	add_child(cs)
 	_build_model()
 	_apply_paint()
+	# Ombre de contact douce sous le châssis (empêche l'effet flottant sur l'asphalte)
+	Mk.contact_shadow(self, size.x * 1.15, size.z * 1.06, 0.62)
+	# Faisceaux volumétriques de phares la nuit
+	if vehicle_type != "charette":
+		_build_headlight_beams()
 	if vehicle_type == "police":
 		_siren = Audio.make_siren_player()
 		_siren.position.y = 1.5
@@ -1563,6 +1598,9 @@ func _physics_process(delta: float) -> void:
 			if _brake_mat:
 				var ai_braking := accel_now < -2.0 or (absf(speed) < 0.3 and (ai_enabled or route_active))
 				_brake_mat.emission_energy_multiplier = 3.2 if ai_braking else 0.4
+		if _headlight_beams:
+			var is_night: bool = GameState.game_minutes < 395.0 or GameState.game_minutes > 1085.0
+			_headlight_beams.visible = is_night and not lod_far
 		_prev_speed = speed
 		slip = 0.0
 	velocity.x = fwd.x * speed
