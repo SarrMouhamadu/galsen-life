@@ -1551,6 +1551,19 @@ func _physics_process(delta: float) -> void:
 		_drive_feel(delta, steer)
 	else:
 		_motion_yaw = rotation.y
+		# Suspensions & inclinaison réalistes aussi pour les véhicules du trafic IA proches
+		if not lod_far and _body != null:
+			var is_moto := vehicle_type in ["jakarta", "tiak_tiak", "grosse_moto"]
+			var lean_mult := -0.32 if is_moto else 0.065
+			var target_roll := clampf(steer * clampf(absf(speed) / 14.0, 0.0, 1.0) * lean_mult, -0.35, 0.35)
+			var accel_now := (speed - _prev_speed) / maxf(delta, 0.001)
+			var target_pitch := clampf(-accel_now * 0.006, -0.045, 0.055)
+			_body.rotation.z = lerpf(_body.rotation.z, target_roll, minf(1.0, 7.0 * delta))
+			_body.rotation.x = lerpf(_body.rotation.x, target_pitch, minf(1.0, 7.0 * delta))
+			if _brake_mat:
+				var ai_braking := accel_now < -2.0 or (absf(speed) < 0.3 and (ai_enabled or route_active))
+				_brake_mat.emission_energy_multiplier = 3.2 if ai_braking else 0.4
+		_prev_speed = speed
 		slip = 0.0
 	velocity.x = fwd.x * speed
 	velocity.z = fwd.z * speed

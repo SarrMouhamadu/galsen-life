@@ -117,7 +117,10 @@ var _texting_duration := 0.0
 func setup(p_city, rng: RandomNumberGenerator, near: Vector3) -> void:
 	add_to_group("pedestrians")
 	city = p_city
-	_speed = rng.randf_range(1.0, 1.7)
+	# Variété naturelle d'allure et de taille (évite l'effet clones)
+	_speed = rng.randf_range(0.95, 1.85)
+	var h_scale := rng.randf_range(0.94, 1.06)
+	scale = Vector3(h_scale, h_scale, h_scale)
 	brave = rng.randf_range(0.15, 0.8)
 	_lane = rng.randf_range(-0.4, 0.4)
 	_look_t = rng.randf() * 0.25
@@ -199,9 +202,15 @@ func _process(delta: float) -> void:
 	elif not is_crossing and not is_vendor and GameState.player_ref and is_instance_valid(GameState.player_ref):
 		var p_ref: Node3D = GameState.player_ref
 		if p_ref.visible and p_ref.get("current_vehicle") == null and p_ref.get("riding") == null:
-			if global_position.distance_to(p_ref.global_position) < 2.8:
+			if global_position.distance_to(p_ref.global_position) < 3.4:
 				_greet_cooldown = randf_range(25.0, 50.0)
 				say(GREETINGS.pick_random())
+				var to_p := p_ref.global_position - position
+				if _model and Vector2(to_p.x, to_p.z).length() > 0.1:
+					_model.rotation.y = lerp_angle(_model.rotation.y, atan2(-to_p.x, -to_p.z), 0.55)
+					if _act_t <= 0.0 and _model.has_method("play_clip"):
+						_model.play_clip("talk", 0.25, 1.0)
+						_act_t = 1.2
 
 	# Routine smartphone (GTA 6 ambiance) : consultation des messages / Wave / WhatsApp
 	if not is_crossing and not is_vendor and _panic_t <= 0.0:
